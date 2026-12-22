@@ -194,7 +194,7 @@ function FakeQr({ seed }: { seed: string }) {
         const x = i % size;
         const y = Math.floor(i / size);
         const c = corner(x, y);
-        return (c ?? on) ? <rect key={i} x={x} y={y} width="1" height="1" fill="#0d1f18" /> : null;
+        return (c ?? on) ? <rect key={i} x={x} y={y} width="1" height="1" fill="#16261f" /> : null;
       })}
     </svg>
   );

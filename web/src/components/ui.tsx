@@ -92,8 +92,8 @@ export function Avatar({ name, id, size = "md" }: { name: string; id: string; si
 export function LogoMark({ size = 32 }: { size?: number }) {
   return (
     <svg className="logo-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#0f3b2c" />
-      <circle cx="13" cy="16" r="6.5" fill="#c6f36d" />
+      <rect width="32" height="32" rx="9" fill="#1f4a3a" />
+      <circle cx="13" cy="16" r="6.5" fill="#ddf2a0" />
       <circle cx="19.5" cy="16" r="6.5" fill="none" stroke="#fff" strokeWidth="2.2" />
     </svg>
   );

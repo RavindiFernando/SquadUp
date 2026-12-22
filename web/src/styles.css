@@ -1,27 +1,27 @@
 /*
- * SquadUp: bright and friendly. White and soft sage surfaces, a deep forest green, a lime accent,
+ * SquadUp: calm and fresh. Pale green-cream surfaces, a forest green, a soft pastel lime,
  * rounded cards and pill buttons, set in Plus Jakarta Sans with tabular figures for money.
  */
 
 :root {
   color-scheme: light;
 
-  --bg: #f3f6f1;
-  --surface: #ffffff;
-  --mint: #e9f2e6;
-  --mint-2: #d6e7d1;
-  --forest: #0f3b2c;
-  --forest-2: #17503c;
-  --forest-3: #2a6a52;
-  --lime: #c6f36d;
-  --lime-2: #b4e652;
-  --lime-soft: #effbd6;
+  --bg: #f4f7ec;
+  --surface: #fcfdf9;
+  --mint: #e6f0d8;
+  --mint-2: #d3e4bf;
+  --forest: #1f4a3a;
+  --forest-2: #295a47;
+  --forest-3: #3b6e57;
+  --lime: #ddf2a0;
+  --lime-2: #c9e47a;
+  --lime-soft: #eff7d8;
 
-  --ink: #0d1f18;
+  --ink: #16261f;
   --ink-2: #34453d;
   --muted: #66766e;
-  --line: #e3e9e0;
-  --line-2: #cfdac9;
+  --line: #e1e8d5;
+  --line-2: #cbd8bb;
 
   --red: #c23b3b;
   --red-bg: #fdecec;
@@ -35,7 +35,7 @@
   --radius-lg: 28px;
   --radius: 20px;
   --radius-sm: 12px;
-  --shadow: 0 1px 2px rgba(15, 59, 44, 0.04), 0 10px 30px rgba(15, 59, 44, 0.06);
+  --shadow: 0 1px 2px rgba(31, 74, 58, 0.04), 0 10px 30px rgba(31, 74, 58, 0.06);
   --shadow-lg: 0 24px 60px rgba(8, 36, 26, 0.28);
 
   --font: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -65,7 +65,7 @@ h3 {
   margin: 0;
   line-height: 1.15;
   letter-spacing: -0.02em;
-  font-weight: 750;
+  font-weight: 650;
 }
 
 p {
@@ -430,7 +430,7 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: rgba(255, 255, 255, 0.86);
+  background: rgba(252, 253, 249, 0.88);
   backdrop-filter: saturate(1.4) blur(12px);
   border-bottom: 1px solid var(--line);
 }
@@ -498,6 +498,7 @@ textarea {
 
 .page-head h1 {
   font-size: 38px;
+  font-weight: 550;
   margin-bottom: 6px;
 }
 
@@ -902,7 +903,7 @@ textarea {
 
 .checkout-total {
   font-size: 36px;
-  font-weight: 800;
+  font-weight: 650;
   letter-spacing: -0.03em;
   line-height: 1.1;
 }
@@ -1138,8 +1139,8 @@ textarea {
   overflow: hidden;
   border-radius: var(--radius-lg);
   background:
-    radial-gradient(520px 360px at 92% 8%, rgba(198, 243, 109, 0.22), transparent 70%),
-    radial-gradient(420px 320px at 0% 100%, rgba(42, 106, 82, 0.6), transparent 70%), var(--forest);
+    radial-gradient(520px 360px at 92% 8%, rgba(221, 242, 160, 0.12), transparent 70%),
+    radial-gradient(420px 320px at 0% 100%, rgba(59, 110, 87, 0.45), transparent 70%), var(--forest);
   color: #fff;
 }
 
@@ -1187,9 +1188,9 @@ textarea {
 
 .hero h1 {
   font-size: clamp(40px, 4.6vw, 62px);
-  line-height: 1.04;
-  letter-spacing: -0.035em;
-  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  font-weight: 500;
 }
 
 .hero mark {
@@ -1250,7 +1251,7 @@ textarea {
 
 .preview-amount {
   font-size: 30px;
-  font-weight: 800;
+  font-weight: 650;
   letter-spacing: -0.03em;
 }
 
@@ -1334,8 +1335,8 @@ textarea {
 }
 
 .hero-stats dt {
-  font-size: 26px;
-  font-weight: 800;
+  font-size: 28px;
+  font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--lime);
 }
@@ -1364,6 +1365,7 @@ textarea {
 
 .auth-form h2 {
   font-size: 34px;
+  font-weight: 550;
 }
 
 .auth-form > p.muted {
@@ -1430,7 +1432,7 @@ textarea {
 .squad-card:hover {
   transform: translateY(-2px);
   border-color: var(--forest-3);
-  box-shadow: 0 16px 36px rgba(15, 59, 44, 0.1);
+  box-shadow: 0 16px 36px rgba(31, 74, 58, 0.1);
 }
 
 .squad-card-top {
@@ -1443,7 +1445,7 @@ textarea {
 
 .squad-card-name {
   font-size: 20px;
-  font-weight: 750;
+  font-weight: 650;
   letter-spacing: -0.02em;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -1511,7 +1513,7 @@ textarea {
   gap: 32px;
   padding: 40px;
   border-radius: var(--radius-lg);
-  background: radial-gradient(400px 280px at 100% 0%, rgba(198, 243, 109, 0.22), transparent 70%), var(--forest);
+  background: radial-gradient(400px 280px at 100% 0%, rgba(221, 242, 160, 0.12), transparent 70%), var(--forest);
   color: #fff;
 }
 
@@ -1524,6 +1526,7 @@ textarea {
 
 .empty-hero h2 {
   font-size: 30px;
+  font-weight: 550;
 }
 
 .empty-hero p {
@@ -1559,8 +1562,8 @@ textarea {
   padding: 32px;
   border-radius: var(--radius-lg);
   background:
-    radial-gradient(480px 300px at 100% 0%, rgba(198, 243, 109, 0.2), transparent 70%),
-    radial-gradient(360px 260px at 0% 100%, rgba(42, 106, 82, 0.55), transparent 70%), var(--forest);
+    radial-gradient(480px 300px at 100% 0%, rgba(221, 242, 160, 0.1), transparent 70%),
+    radial-gradient(360px 260px at 0% 100%, rgba(59, 110, 87, 0.4), transparent 70%), var(--forest);
   color: #fff;
   --stack-ring: var(--forest);
 }
@@ -1589,6 +1592,7 @@ textarea {
 
 .squad-title {
   font-size: clamp(30px, 3.6vw, 42px);
+  font-weight: 550;
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
@@ -1616,7 +1620,7 @@ textarea {
 
 .pool-amount {
   font-size: clamp(36px, 4.4vw, 54px);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
@@ -1648,8 +1652,8 @@ textarea {
 }
 
 .stat-value {
-  font-size: 28px;
-  font-weight: 800;
+  font-size: 30px;
+  font-weight: 600;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
@@ -1667,7 +1671,7 @@ textarea {
 
 .stat-lime {
   border-color: var(--lime);
-  background: var(--lime);
+  background: var(--lime-soft);
 }
 
 .stat-lime .label,
@@ -1954,7 +1958,7 @@ textarea {
   justify-items: start;
   gap: 10px;
   padding: 32px;
-  background: radial-gradient(360px 240px at 100% 0%, rgba(198, 243, 109, 0.22), transparent 70%), var(--forest);
+  background: radial-gradient(360px 240px at 100% 0%, rgba(221, 242, 160, 0.12), transparent 70%), var(--forest);
   color: #fff;
 }
 
@@ -1970,6 +1974,7 @@ textarea {
 
 .invite-name {
   font-size: 34px;
+  font-weight: 550;
   overflow-wrap: anywhere;
 }
 
