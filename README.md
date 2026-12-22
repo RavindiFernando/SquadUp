@@ -33,21 +33,61 @@ This is a portfolio project. Payments run through a mock gateway; no real money 
 
 ## How it fits together
 
-```
-                      Web app :8080 (nginx)
-                 /api/auth, /api/squads │ /api/wallets, /mock-gateway
-                     ┌──────────────────┴──────────────────┐
-                     ▼                                     ▼
- Squad service :8081  ── squad.events ──────────▶  Wallet and ledger service :8082
- (users, squads,       ◀─ ledger.transactions ───   (ledger, top-ups, spends,
-  membership, JWTs)                                   refunds, reservations)
-                                                          │  HTTP + signed webhooks
-                                                          ▼
-                                                    Mock gateway (/mock-gateway)
+SquadUp is **client–server** at the top and **event-driven microservices** behind it:
+
+- **Client:** the React single-page app. nginx serves it and routes each `/api` path to the service that owns it.
+- **Services:** two Spring Boot services, each owning its own data in its own Postgres schema. They never call each other or read each other's tables. They exchange events through Kafka.
+- **Inside each service:** layers. Controllers handle HTTP and JSON, services hold the business rules, and repositories run the SQL. The services return JSON only; the React app does all the rendering.
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
+flowchart TB
+    browser["<b>Web app</b><br/>React single-page app, in the browser"]
+    nginx["<b>nginx</b> :8080<br/>serves the app, routes /api by path"]
+
+    squad["<b>Squad service</b> :8081<br/>users, sign-in (JWT), squads,<br/>invites, membership"]
+    wallet["<b>Wallet and ledger service</b> :8082<br/>double-entry ledger, top-ups,<br/>spends, refunds"]
+
+    squaddb[("<b>Postgres</b><br/>squad schema<br/>+ outbox")]
+    walletdb[("<b>Postgres</b><br/>wallet schema<br/>+ outbox")]
+
+    subgraph kafka["Kafka · every topic keyed by squad ID"]
+        squadtopic{{"squad.events"}}
+        ledgertopic{{"ledger.transactions"}}
+    end
+
+    gateway["<b>Mock payment gateway</b><br/>stands in for a real provider"]
+
+    browser -->|"REST + JWT"| nginx
+    nginx -->|"/api/auth, /api/squads"| squad
+    nginx -->|"/api/wallets"| wallet
+
+    squad --> squaddb
+    squad -. "publishes" .-> squadtopic
+    squad -. "subscribes" .-> ledgertopic
+
+    wallet -. "publishes" .-> ledgertopic
+    wallet -. "subscribes" .-> squadtopic
+    wallet --> walletdb
+    wallet <-->|"payments, refunds,<br/>signed webhooks"| gateway
+
+    classDef client fill:#ffffff,stroke:#1f4a3a,stroke-width:1.5px,color:#16261f
+    classDef service fill:#1f4a3a,stroke:#1f4a3a,color:#ffffff
+    classDef store fill:#e6f0d8,stroke:#3b6e57,color:#16261f
+    classDef topic fill:#ddf2a0,stroke:#3b6e57,color:#16261f
+    classDef external fill:#ffffff,stroke:#3b6e57,stroke-dasharray:5 4,color:#16261f
+    class browser,nginx client
+    class squad,wallet service
+    class squaddb,walletdb store
+    class squadtopic,ledgertopic topic
+    class gateway external
+    style kafka fill:#f4f7ec,stroke:#cbd8bb,color:#16261f
 ```
 
 - The web app talks to both services through nginx on one origin, so the browser needs no CORS. It polls every 2 seconds, so a friend's payment, a gateway webhook or a Kafka event shows up without a refresh.
 - The two services talk only through Kafka. Every topic is keyed by squad ID, so one squad's events stay in order.
+- The mock payment gateway runs inside the Wallet service under `/mock-gateway`, standing in for an external provider. The Wallet calls it over HTTP, and it answers with HMAC-signed webhooks.
+- Both services send traces, metrics and logs over OpenTelemetry to Grafana (see [Observe it](#observe-it)).
 - Each service writes its events to an `outbox` table in the same database transaction as the change. A relay publishes them, so a crash cannot leave the database and Kafka out of step.
 - Consumers record each event ID in `processed_events` in the same transaction as their change, so a redelivered event is ignored. An event that keeps failing goes to `<topic>.dlq`.
 - The Squad service signs users in and issues HS256 JWTs. Both services verify them with the shared secret.
