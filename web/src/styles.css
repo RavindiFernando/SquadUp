@@ -617,6 +617,18 @@ textarea {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--lime) 55%, transparent);
 }
 
+.field input:-webkit-autofill {
+  -webkit-text-fill-color: var(--ink);
+  box-shadow: 0 0 0 100px var(--surface) inset;
+  caret-color: var(--ink);
+}
+
+.field input:-webkit-autofill:focus {
+  box-shadow:
+    0 0 0 100px var(--surface) inset,
+    0 0 0 4px color-mix(in srgb, var(--lime) 55%, transparent);
+}
+
 .field input::placeholder,
 .share-input::placeholder {
   color: #9aa79f;
@@ -1122,11 +1134,17 @@ textarea {
 
 /* ------------------------------------------------------------------ sign-in */
 
+/* The whole screen is the green panel; the form sits on it in a white card. */
 .auth {
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(360px, 440px);
+  align-items: center;
+  gap: 72px;
   min-height: 100dvh;
-  background: var(--surface);
+  padding: 40px max(56px, calc((100vw - 1280px) / 2));
+  background:
+    radial-gradient(700px 460px at 85% 5%, rgba(221, 242, 160, 0.12), transparent 70%),
+    radial-gradient(600px 460px at 0% 100%, rgba(59, 110, 87, 0.5), transparent 70%), var(--forest);
 }
 
 .hero {
@@ -1134,13 +1152,8 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 36px;
-  margin: 16px;
-  padding: 40px 48px;
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(520px 360px at 92% 8%, rgba(221, 242, 160, 0.12), transparent 70%),
-    radial-gradient(420px 320px at 0% 100%, rgba(59, 110, 87, 0.45), transparent 70%), var(--forest);
+  align-self: stretch;
+  justify-content: center;
   color: #fff;
 }
 
@@ -1206,8 +1219,7 @@ textarea {
 
 .hero-preview {
   position: relative;
-  flex: 1;
-  min-height: 250px;
+  height: 280px;
 }
 
 .preview-card {
@@ -1348,19 +1360,18 @@ textarea {
 }
 
 .auth-page {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 24px;
-  padding: 48px 32px;
+  display: grid;
+  gap: 20px;
+  padding: 40px 36px 36px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: 0 30px 80px rgba(6, 26, 18, 0.35);
 }
 
 .auth-form {
   display: grid;
   gap: 18px;
   width: 100%;
-  max-width: 400px;
 }
 
 .auth-form h2 {
@@ -1387,7 +1398,6 @@ textarea {
 }
 
 .auth-note {
-  max-width: 400px;
   padding: 12px 16px;
   border-radius: var(--radius-sm);
   background: var(--mint);
@@ -2035,20 +2045,26 @@ textarea {
 @media (max-width: 960px) {
   .auth {
     grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    align-content: start;
+    gap: 32px;
+    padding: 40px 32px;
   }
 
   .hero {
-    gap: 24px;
-    padding: 32px;
+    gap: 20px;
+    width: 100%;
+    max-width: 520px;
+  }
+
+  .auth-page {
+    width: 100%;
+    max-width: 520px;
   }
 
   .hero-preview,
   .hero-stats {
     display: none;
-  }
-
-  .auth-page {
-    padding-top: 24px;
   }
 
   .squad-hero {
@@ -2098,9 +2114,9 @@ textarea {
     font-size: 30px;
   }
 
-  .hero {
-    margin: 10px;
-    padding: 24px;
+  .auth {
+    gap: 24px;
+    padding: 24px 14px 32px;
   }
 
   .hero h1 {
@@ -2112,7 +2128,8 @@ textarea {
   }
 
   .auth-page {
-    padding: 16px 20px 40px;
+    padding: 28px 20px 22px;
+    border-radius: 24px;
   }
 
   .auth-form h2 {
