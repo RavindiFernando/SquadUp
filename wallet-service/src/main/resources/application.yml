@@ -18,6 +18,9 @@ spring:
     consumer:
       group-id: wallet-service
       auto-offset-reset: earliest
+    listener:
+      # Each record carries the traceparent of the request that wrote it; the consumer continues that trace.
+      observation-enabled: true
 
 server:
   port: 8082
@@ -48,3 +51,25 @@ management:
     web:
       exposure:
         include: health,info
+  tracing:
+    sampling:
+      probability: 1.0   # trace every request locally; sample less in production
+  observations:
+    enable:
+      # The outbox poll runs every 200 ms and Spring Security adds a span per filter: noise in traces.
+      tasks.scheduled: false
+      spring.security: false
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        hikaricp.connections.acquire: true
+  opentelemetry:
+    resource-attributes:
+      service.namespace: squadup
+      deployment.environment.name: ${SQUADUP_ENVIRONMENT:local}
+  otlp:
+    metrics:
+      export:
+        enabled: false   # turned on by the "otel" profile
+        step: 10s

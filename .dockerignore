@@ -1,0 +1,13 @@
+**/target/
+.git/
+.github/
+.idea/
+.vscode/
+*.iml
+.DS_Store
+.jqwik-database
+load-tests/
+scripts/
+observability/
+*.log
+.env

@@ -1,0 +1,17 @@
+# Exports traces, metrics and logs over OTLP/HTTP, e.g. to the grafana/otel-lgtm container in
+# docker-compose.yml. Turn on with --spring.profiles.active=otel; OTLP_ENDPOINT points elsewhere.
+management:
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTLP_ENDPOINT:http://localhost:4318}/v1/logs
+  otlp:
+    metrics:
+      export:
+        enabled: true
+        url: ${OTLP_ENDPOINT:http://localhost:4318}/v1/metrics

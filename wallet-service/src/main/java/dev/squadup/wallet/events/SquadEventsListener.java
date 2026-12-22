@@ -3,6 +3,8 @@ package dev.squadup.wallet.events;
 import java.util.List;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -25,6 +27,8 @@ public class SquadEventsListener {
     record MemberChange(UUID memberId) {
     }
 
+    private static final Logger log = LoggerFactory.getLogger(SquadEventsListener.class);
+
     private final JsonMapper json;
     private final TransactionTemplate tx;
     private final ProcessedEvents processed;
@@ -42,6 +46,7 @@ public class SquadEventsListener {
         EventEnvelope event = json.readValue(value, EventEnvelope.class);
         tx.executeWithoutResult(status -> {
             if (!processed.firstTime(event.eventId())) {
+                log.info("Skipped {} {}: already handled", event.eventType(), event.eventId());
                 return;
             }
             UUID squadId = UUID.fromString(event.squadId());
@@ -55,8 +60,10 @@ public class SquadEventsListener {
                 case "SquadClosing" -> wallet.close(squadId);
                 default -> {
                     // Other squad events (reminders, renames) are not the wallet's business.
+                    return;
                 }
             }
+            log.info("Handled {} {} for squad {}", event.eventType(), event.eventId(), squadId);
         });
     }
 

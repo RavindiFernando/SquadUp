@@ -14,6 +14,8 @@ This is a portfolio project. Payments run through a mock gateway; no real money 
 | Wallet and ledger service | Double-entry ledger, top-ups with a per-member cap, spends, ticket reservations, refunds through the gateway |
 | Events between services | Outbox relay to Kafka, idempotent consumers, dead-letter topics |
 | Mock payment gateway | Payments and refunds with HMAC-signed webhooks |
+| Containers | One multi-stage Dockerfile for both services; the whole stack runs from Docker Compose |
+| Observability | OpenTelemetry traces that cross Kafka, business metrics, JSON logs, a Grafana dashboard |
 | Ticketing service (v2) | Not started |
 
 ## How it fits together
@@ -50,15 +52,24 @@ This is a portfolio project. Payments run through a mock gateway; no real money 
 
 ## Run it
 
-You need Java 21, Maven and Docker.
+Everything in containers (only Docker needed):
 
 ```bash
-docker compose up -d                                   # PostgreSQL 16 and Kafka
+docker compose --profile app up -d --build   # PostgreSQL, Kafka, both services and Grafana
+python3 scripts/e2e_demo.py                  # the whole flow, end to end
+open http://localhost:3000                   # Grafana: Dashboards > SquadUp > SquadUp overview
+```
+
+Or run the services yourself, with Java 21 and Maven:
+
+```bash
+docker compose up -d                                   # PostgreSQL 16 and Kafka only
 mvn -q install -DskipTests
 java -jar squad-service/target/squad-service-0.1.0-SNAPSHOT.jar     # :8081
 java -jar wallet-service/target/wallet-service-0.1.0-SNAPSHOT.jar   # :8082
-python3 scripts/e2e_demo.py                            # the whole flow, end to end
 ```
+
+To send their telemetry to Grafana as well, start `docker compose --profile observability up -d` and add `--spring.profiles.active=otel` to each `java -jar`.
 
 The demo:
 1. Signs up two friends, creates a squad, and has the second friend join by invite link.
@@ -68,6 +79,33 @@ The demo:
 5. Closes the plan and waits until the gateway has confirmed both refunds.
 
 The mock gateway fails any refund whose amount ends in 13 cents, so you can try the failure path too.
+
+## Observe it
+
+![SquadUp overview dashboard in Grafana](docs/grafana-dashboard.png)
+
+Both services export traces, metrics and logs over OpenTelemetry (OTLP). In Compose they go to [grafana/otel-lgtm](https://github.com/grafana/docker-otel-lgtm): Grafana with Tempo, Prometheus and Loki. The dashboard in [`observability/grafana`](observability/grafana/) loads automatically.
+
+**Traces follow a request across Kafka.** The outbox stores the W3C `traceparent` of the request that wrote each event. The relay publishes it as a Kafka header, and the consumer continues the same trace. In Tempo, `POST /api/squads` in the Squad service and the Wallet opening the squad's wallet appear as one trace, with the outbox delay visible between them.
+
+**Metrics answer "is the money safe?" before "is the service up?":**
+
+| Metric | What it shows |
+| --- | --- |
+| `squadup.ledger.violations` | Breaks found by the ledger invariant check (start-up, then on a schedule). Must be 0: the one to alert on |
+| `squadup.money.moved` | Rupees topped up, spent and refunded, counted when their transaction commits |
+| `squadup.events.written` | Every domain event either service commits, by type: the business activity |
+| `squadup.ledger.refused`, `squadup.idempotent.replays` | Spends refused for insufficient funds; retries and duplicate webhooks answered without charging twice |
+| `squadup.outbox.pending`, `squadup.outbox.oldest.age` | Events committed but not yet on Kafka, and how long the oldest has waited |
+| `squadup.events.dead.lettered` | Events parked on a dead-letter topic after repeated failures |
+| `squadup.refunds.open` | Refunds waiting on the gateway |
+| `squadup.auth` | Sign-ups and sign-ins by outcome; failed sign-ins can mean password guessing |
+
+Spring Boot adds HTTP latency histograms, JVM, connection pool and Kafka consumer lag metrics.
+
+**Logs** are JSON (Elastic Common Schema) in containers, and every line written during a request carries its trace and span IDs. In Grafana, open a log line and jump to its trace.
+
+The dashboard showed something worth knowing during the spend rush: with 200 clients on one squad, requests waited up to about 400 ms (p95) for one of the Wallet's 10 database connections. The row locks serialise the spends anyway, so a bigger pool would not make one squad faster. It would help with many busy squads at once.
 
 ## Test it
 
@@ -83,11 +121,11 @@ mvn test    # needs Docker running: tests use Testcontainers PostgreSQL and Kafk
 | `LedgerGuardsTest` | The database refuses edits, unbalanced transactions and negative balances on its own |
 | `TopupAndRefundFlowTest` | Top-up through the API and mock gateway, credited once; the cap; refunds settled or failed by webhook |
 | `RefundSenderTest` | A refund that timed out is found at the gateway, not sent twice; a lost webhook is reconciled |
-| `KafkaFlowTest`, `SquadKafkaFlowTest` | Outbox events reach Kafka keyed by squad; redeliveries are ignored; failing events land on the dead-letter topic |
+| `KafkaFlowTest`, `SquadKafkaFlowTest` | Outbox events reach Kafka keyed by squad and carry their trace; redeliveries are ignored; failing events land on the dead-letter topic and are counted |
 | `SquadRulesTest` | 30 simultaneous joins never take a squad past 20; only the lead removes or closes; deadline notices go out once |
 | `SplitCalculatorPropertiesTest` | jqwik: shares always sum to the total and differ by at most one cent |
 
-GitHub Actions runs the whole suite on every push and pull request.
+GitHub Actions runs the whole suite and builds both Docker images on every push and pull request.
 
 ### Load tests
 
@@ -136,3 +174,6 @@ All endpoints except sign-up, sign-in and gateway webhooks need `Authorization: 
 | `squadup.wallet.topup-cap-cents` | 20000000 | Rs 200,000 per member per plan |
 | `squadup.mock-gateway.enabled` | true | Turn off when pointing `squadup.gateway.base-url` at a real gateway |
 | `squadup.squad.max-members` | 20 | |
+| `SPRING_PROFILES_ACTIVE` | none | `otel` exports telemetry over OTLP; `docker` switches logs to JSON. The Compose stack uses both |
+| `OTLP_ENDPOINT` | `http://localhost:4318` | Where the `otel` profile sends traces, metrics and logs |
+| `management.tracing.sampling.probability` | 1.0 | Every request traced; sample less in production |

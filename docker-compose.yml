@@ -1,4 +1,7 @@
-# Local infrastructure for SquadUp. Start with: docker compose up -d
+# SquadUp locally.
+#   docker compose up -d                             PostgreSQL and Kafka only (run the services from the IDE or as jars)
+#   docker compose --profile observability up -d     ... plus Grafana, Prometheus, Tempo and Loki on http://localhost:3000
+#   docker compose --profile app up -d --build       everything: both services in containers, exporting to Grafana
 services:
   postgres:
     image: postgres:16-alpine
@@ -17,6 +20,7 @@ services:
       retries: 10
 
   # Single-node Kafka in KRaft mode: squad.events and ledger.transactions between the services.
+  # Containers connect on kafka:19092; programs on the host on localhost:9092.
   kafka:
     image: apache/kafka:4.1.0
     ports:
@@ -24,15 +28,84 @@ services:
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENERS: INTERNAL://:19092,HOST://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,HOST://localhost:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,HOST:PLAINTEXT
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_NUM_PARTITIONS: 6
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:19092 > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  # Grafana with Prometheus (metrics), Tempo (traces) and Loki (logs) behind one OpenTelemetry collector.
+  # For local use only: Grafana has no login. The SquadUp dashboard is provisioned from observability/grafana.
+  lgtm:
+    image: grafana/otel-lgtm:0.44.0
+    profiles: [observability, app]
+    ports:
+      - "3000:3000"   # Grafana
+      - "4318:4318"   # OTLP over HTTP, for services running on the host with the "otel" profile
+    volumes:
+      - ./observability/grafana/squadup-dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/squadup-dashboards.yaml:ro
+      - ./observability/grafana/dashboards:/otel-lgtm/squadup-dashboards:ro
+
+  squad-service:
+    build:
+      context: .
+      args:
+        SERVICE: squad-service
+    image: squadup/squad-service:local
+    profiles: [app]
+    ports:
+      - "8081:8081"
+    environment: &service-env
+      SPRING_PROFILES_ACTIVE: docker,otel
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/squadup
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      OTLP_ENDPOINT: http://lgtm:4318
+      SQUADUP_ENVIRONMENT: compose
+      # Local-dev secrets, the same defaults as application.yml. Use real ones anywhere else.
+      SQUADUP_JWT_SECRET: local-dev-jwt-secret-change-me-0123456789
+    depends_on: &service-deps
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      lgtm:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health/readiness | grep -q UP"]
+      interval: 10s
+      timeout: 3s
+      start_period: 40s
+      retries: 6
+
+  wallet-service:
+    build:
+      context: .
+      args:
+        SERVICE: wallet-service
+    image: squadup/wallet-service:local
+    profiles: [app]
+    ports:
+      - "8082:8082"
+    environment:
+      <<: *service-env
+      SQUADUP_GATEWAY_WEBHOOK_SECRET: local-dev-secret
+    depends_on: *service-deps
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health/readiness | grep -q UP"]
+      interval: 10s
+      timeout: 3s
+      start_period: 40s
+      retries: 6
 
 volumes:
   postgres-data:

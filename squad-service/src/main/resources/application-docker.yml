@@ -1,0 +1,6 @@
+# Running in a container (docker-compose.yml): JSON log lines for a log shipper, one per event.
+# Connection settings come from environment variables set in docker-compose.yml.
+logging:
+  structured:
+    format:
+      console: ecs

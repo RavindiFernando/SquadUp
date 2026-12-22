@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import dev.squadup.wallet.ledger.InsufficientFundsException.Shortfall;
 import dev.squadup.wallet.ledger.LedgerRepository.LockedBalance;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 
 /**
  * The only writer of ledger entries. Posts a balanced set of entries against an already recorded
@@ -18,15 +20,18 @@ import dev.squadup.wallet.ledger.LedgerRepository.LockedBalance;
  *
  * <p>Order of work: lock the tracked balance rows (account-ID order), check every new balance,
  * then write entries and balances. If any member would go below zero, nothing is written and
- * {@link InsufficientFundsException} lists every shortfall.
+ * {@link InsufficientFundsException} lists every shortfall, and {@code squadup.ledger.refused} counts it.
  */
 @Service
 public class Ledger {
 
     private final LedgerRepository repository;
+    private final Counter refused;
 
-    public Ledger(LedgerRepository repository) {
+    public Ledger(LedgerRepository repository, MeterRegistry meters) {
         this.repository = repository;
+        this.refused = Counter.builder("squadup.ledger.refused")
+                .description("Postings refused because a member could not cover their share").register(meters);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -53,6 +58,7 @@ public class Ledger {
             }
         }
         if (!shortfalls.isEmpty()) {
+            refused.increment();
             throw new InsufficientFundsException(shortfalls);
         }
 

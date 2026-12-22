@@ -14,6 +14,8 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,6 +54,8 @@ public class WalletService {
 
     static final String GATEWAY = "gateway";
     static final String SYSTEM = "system";
+    private static final Logger log = LoggerFactory.getLogger(WalletService.class);
+
     static final String TICKETING = "ticketing";
     private static final String NO_HASH = "-";
 
@@ -59,12 +63,15 @@ public class WalletService {
     private final LedgerRepository accounts;
     private final WalletRepository wallets;
     private final OutboxWriter outbox;
+    private final WalletMetrics metrics;
 
-    public WalletService(Ledger ledger, LedgerRepository accounts, WalletRepository wallets, OutboxWriter outbox) {
+    public WalletService(Ledger ledger, LedgerRepository accounts, WalletRepository wallets, OutboxWriter outbox,
+                         WalletMetrics metrics) {
         this.ledger = ledger;
         this.accounts = accounts;
         this.wallets = wallets;
         this.outbox = outbox;
+        this.metrics = metrics;
     }
 
     // ---------------------------------------------------------------- wallets and members
@@ -126,6 +133,7 @@ public class WalletService {
 
         var txId = accounts.insertTransaction(TransactionType.TOPUP, squadId, GATEWAY, "topup:" + gatewayPaymentId, NO_HASH);
         if (txId.isEmpty()) {
+            metrics.replayed("topup");
             return new TopupResult(accounts.findTransaction(GATEWAY, "topup:" + gatewayPaymentId).id(), true, false);
         }
         ledger.post(txId.get(), List.of(
@@ -135,6 +143,7 @@ public class WalletService {
         wallets.markIntentSucceeded(gatewayPaymentId);
         outbox.write(squadId, "TopupCredited", Map.of("transactionId", txId.get(), "memberId", memberId,
                 "amountCents", amountCents, "method", method.name()));
+        metrics.moneyMoved("topup", amountCents);
 
         boolean lateTopup = !"OPEN".equals(status) || member.closed();
         if (lateTopup) {
@@ -162,6 +171,7 @@ public class WalletService {
             if (!first.requestHash().equals(hash) || first.type() != TransactionType.SPEND) {
                 throw new Conflict("Idempotency key " + idempotencyKey + " was already used for a different request");
             }
+            metrics.replayed("spend");
             return new SpendResult(first.id(), sharesOf(first.id()), true);
         }
 
@@ -183,6 +193,7 @@ public class WalletService {
                 command.description(), txId.get());
         outbox.write(squadId, "SpendPosted", Map.of("transactionId", txId.get(), "merchantId", command.merchantId(),
                 "totalCents", command.totalCents(), "shares", stringKeys(shares)));
+        metrics.moneyMoved("spend", command.totalCents());
         return new SpendResult(txId.get(), shares, false);
     }
 
@@ -310,6 +321,7 @@ public class WalletService {
         wallets.setRefundState(refundId, RefundState.CONFIRMED, null);
         outbox.write(squadId, "RefundConfirmed", Map.of("refundId", refundId, "memberId", refund.memberId(),
                 "amountCents", refund.amountCents()));
+        metrics.moneyMoved("refund", refund.amountCents());
     }
 
     /** The gateway refused the refund: the money goes back to the member's balance for an admin to resolve. */
@@ -332,6 +344,8 @@ public class WalletService {
         wallets.setRefundState(refundId, RefundState.FAILED, null);
         outbox.write(squadId, "RefundFailed", Map.of("refundId", refundId, "memberId", refund.memberId(),
                 "amountCents", refund.amountCents()));
+        log.warn("Refund {} of {} cents to member {} failed at the gateway; the money is back in their balance "
+                + "for an admin to resolve", refundId, refund.amountCents(), refund.memberId());
     }
 
     // ---------------------------------------------------------------- internals

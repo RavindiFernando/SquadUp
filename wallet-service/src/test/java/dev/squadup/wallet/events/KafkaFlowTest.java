@@ -3,6 +3,7 @@ package dev.squadup.wallet.events;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -25,6 +26,7 @@ import dev.squadup.platform.outbox.OutboxRelay;
 import dev.squadup.wallet.IntegrationTest;
 import dev.squadup.wallet.TestcontainersConfiguration;
 import dev.squadup.wallet.wallet.WalletModels.MemberBalance;
+import io.micrometer.core.instrument.MeterRegistry;
 import tools.jackson.databind.json.JsonMapper;
 
 class KafkaFlowTest extends IntegrationTest {
@@ -35,6 +37,8 @@ class KafkaFlowTest extends IntegrationTest {
     KafkaTemplate<String, String> kafka;
     @Autowired
     JsonMapper json;
+    @Autowired
+    MeterRegistry meters;
 
     @Test
     void ledgerEventsArePublishedKeyedBySquad() {
@@ -54,6 +58,23 @@ class KafkaFlowTest extends IntegrationTest {
         });
         assertThat(jdbc.sql("SELECT count(*) FROM outbox WHERE aggregate_id = :id AND published_at IS NULL")
                 .param("id", id.toString()).query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void anEventCarriesTheTraceOfTheRequestThatWroteIt() {
+        UUID squadId = UUID.randomUUID();
+        String traceParent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+        jdbc.sql("""
+                        INSERT INTO outbox (aggregate, aggregate_id, event_type, payload, trace_parent)
+                        VALUES ('squad', :id, 'TraceProbe', '{}'::jsonb, :traceParent)""")
+                .param("id", squadId.toString()).param("traceParent", traceParent).update();
+
+        relay.drain();
+
+        ConsumerRecord<String, String> record = readAll(KafkaConfig.LEDGER_TOPIC).stream()
+                .filter(r -> squadId.toString().equals(r.key())).findFirst().orElseThrow();
+        assertThat(new String(record.headers().lastHeader("traceparent").value(), StandardCharsets.US_ASCII))
+                .isEqualTo(traceParent);
     }
 
     @Test
@@ -82,10 +103,17 @@ class KafkaFlowTest extends IntegrationTest {
         UUID unknownSquad = UUID.randomUUID();
         String eventId = "squad-" + UUID.randomUUID();
 
+        double parkedBefore = deadLettered();
         publish(unknownSquad, eventId, "MemberJoined", Map.of("memberId", UUID.randomUUID()));
 
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
                 assertThat(readAll("squad.events.dlq")).anyMatch(r -> r.value().contains(eventId)));
+        assertThat(deadLettered()).isGreaterThan(parkedBefore);
+    }
+
+    private double deadLettered() {
+        var counter = meters.find("squadup.events.dead.lettered").tag("topic", KafkaConfig.SQUAD_TOPIC).counter();
+        return counter == null ? 0 : counter.count();
     }
 
     private void publish(UUID squadId, String eventId, String type, Map<String, ?> payload) {

@@ -26,5 +26,17 @@
     <properties>
         <java.version>21</java.version>
         <jqwik.version>1.10.2</jqwik.version>
+        <!-- OpenTelemetry instrumentation built against the OpenTelemetry SDK that Spring Boot 4.2.1 manages (1.68). -->
+        <otel-instrumentation.version>2.34.0-alpha</otel-instrumentation.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.opentelemetry.instrumentation</groupId>
+                <artifactId>opentelemetry-logback-appender-1.0</artifactId>
+                <version>${otel-instrumentation.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 </project>

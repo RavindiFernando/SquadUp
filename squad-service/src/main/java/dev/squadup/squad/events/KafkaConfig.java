@@ -1,6 +1,7 @@
 package dev.squadup.squad.events;
 
 import org.apache.kafka.clients.admin.NewTopic;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -12,6 +13,8 @@ import dev.squadup.platform.events.ProcessedEvents;
 import dev.squadup.platform.kafka.KafkaSupport;
 import dev.squadup.platform.outbox.OutboxRelay;
 import dev.squadup.platform.outbox.OutboxWriter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.tracing.Tracer;
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
@@ -36,13 +39,13 @@ public class KafkaConfig {
     }
 
     @Bean
-    CommonErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> template) {
-        return KafkaSupport.deadLetterErrorHandler(template);
+    CommonErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> template, MeterRegistry meters) {
+        return KafkaSupport.deadLetterErrorHandler(template, meters);
     }
 
     @Bean
-    OutboxWriter outboxWriter(JdbcClient jdbc, JsonMapper json) {
-        return new OutboxWriter(jdbc, json);
+    OutboxWriter outboxWriter(JdbcClient jdbc, JsonMapper json, MeterRegistry meters, ObjectProvider<Tracer> tracer) {
+        return new OutboxWriter(jdbc, json, meters, tracer.getIfAvailable(), "squad");
     }
 
     @Bean

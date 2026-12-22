@@ -3,6 +3,8 @@ package dev.squadup.wallet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -50,6 +52,7 @@ public class ScheduledJobs {
         housekeeping.run();
     }
 
+    @EventListener(ApplicationReadyEvent.class)
     @Scheduled(cron = "${squadup.ledger.invariant-check-cron}")
     void checkLedger() {
         invariants.logCheck();

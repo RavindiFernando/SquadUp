@@ -2,6 +2,8 @@ package dev.squadup.squad.events;
 
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -30,11 +32,14 @@ public class LedgerEventsListener {
         this.squads = squads;
     }
 
+    private static final Logger log = LoggerFactory.getLogger(LedgerEventsListener.class);
+
     @KafkaListener(topics = KafkaConfig.LEDGER_TOPIC, groupId = "squad-service")
     public void onLedgerEvent(String value) {
         EventEnvelope event = json.readValue(value, EventEnvelope.class);
         tx.executeWithoutResult(status -> {
             if (!processed.firstTime(event.eventId())) {
+                log.info("Skipped {} {}: already handled", event.eventType(), event.eventId());
                 return;
             }
             UUID squadId = UUID.fromString(event.squadId());
@@ -46,8 +51,10 @@ public class LedgerEventsListener {
                 case "WalletClosed" -> squads.markClosed(squadId);
                 default -> {
                     // Spends, refunds and reservations are the Wallet's business.
+                    return;
                 }
             }
+            log.info("Handled {} {} for squad {}", event.eventType(), event.eventId(), squadId);
         });
     }
 }

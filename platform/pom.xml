@@ -12,7 +12,7 @@
 
     <artifactId>platform</artifactId>
     <name>SquadUp platform library</name>
-    <description>Plumbing shared by the services: outbox relay, event envelope, consumer dedupe, dead-letter handling, JWT.</description>
+    <description>Plumbing shared by the services: outbox relay, event envelope, consumer dedupe, dead-letter handling, JWT, metrics and trace propagation.</description>
 
     <dependencies>
         <dependency>
@@ -30,6 +30,18 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry.instrumentation</groupId>
+            <artifactId>opentelemetry-logback-appender-1.0</artifactId>
         </dependency>
 
         <dependency>
