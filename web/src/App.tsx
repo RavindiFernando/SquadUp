@@ -5,6 +5,7 @@ import { JoinPage } from "./pages/JoinPage";
 import { SquadPage } from "./pages/SquadPage";
 import { linkProps, match, navigate, usePath } from "./router";
 import { signOut, useSession } from "./session";
+import { Avatar, LogoMark } from "./components/ui";
 
 export function App() {
   const path = usePath();
@@ -44,8 +45,11 @@ export function App() {
         <div className="masthead-inner">
           <Wordmark />
           <nav className="masthead-user">
-            <span>{me.displayName}</span>
-            <button className="link-button" onClick={signOut}>
+            <span className="masthead-me">
+              <Avatar name={me.displayName} id={me.userId} size="sm" />
+              <span>{me.displayName}</span>
+            </span>
+            <button className="button button-small" onClick={signOut}>
               Sign out
             </button>
           </nav>
@@ -59,7 +63,8 @@ export function App() {
 export function Wordmark() {
   return (
     <a className="wordmark" {...linkProps("/")}>
-      Squad<em>Up</em>
+      <LogoMark />
+      <span>SquadUp</span>
     </a>
   );
 }
@@ -67,7 +72,7 @@ export function Wordmark() {
 function NotFound() {
   return (
     <main className="page page-narrow">
-      <div className="sheet empty">
+      <div className="card empty">
         <h1>Nothing here</h1>
         <p className="muted">That page doesn't exist.</p>
         <button className="button" onClick={() => navigate("/")}>

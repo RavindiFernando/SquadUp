@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { api, ApiError } from "../api";
-import { ErrorNote } from "../components/ui";
+import { Avatar, ErrorNote, LogoMark, TypeIcon } from "../components/ui";
 import { linkProps, navigate, query } from "../router";
 import { signIn } from "../session";
 
-/** Sign-in and sign-up, laid out as a passbook: the cover on the left, the first page on the right. */
+/** Sign-in and sign-up: what SquadUp does on the left, the form on the right. */
 export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -33,27 +33,95 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
   const other = signingUp ? "/signin" : "/signup";
   return (
     <main className="auth">
-      <section className="cover" aria-label="SquadUp">
-        <div className="cover-frame">
-          <p className="cover-kicker">Group passbook</p>
-          <h1 className="cover-title">SquadUp</h1>
-          <p className="cover-line">
-            Everyone pays in first. Spend from one pot. Each person is charged only for what they were part of, and
-            whatever is left comes back to them.
-          </p>
-          <p className="cover-foot">Trips · Events · Shared houses · Gifts</p>
+      <section className="hero" aria-label="SquadUp">
+        <div className="hero-brand">
+          <LogoMark size={36} />
+          <span>SquadUp</span>
         </div>
+
+        <div className="hero-copy">
+          <p className="hero-pill">
+            <span className="dot" /> A shared wallet for friends
+          </p>
+          <h1>
+            Plan together.
+            <br />
+            Pay <mark>together.</mark>
+          </h1>
+          <p className="hero-line">
+            Everyone tops up first and you spend from one pool. Each person pays only for what they were part of, and
+            whatever is left goes back to them.
+          </p>
+        </div>
+
+        <div className="hero-preview" aria-hidden="true">
+          <div className="preview-card preview-pool">
+            <div className="preview-top">
+              <span className="preview-icon">
+                <TypeIcon type="TRIP" />
+              </span>
+              <div>
+                <strong>Ella, long weekend</strong>
+                <small>Trip · 5 friends</small>
+              </div>
+            </div>
+            <small className="preview-label">In the pool</small>
+            <span className="preview-amount">Rs 120,000</span>
+            <div className="preview-bar">
+              <span style={{ width: "80%" }} />
+            </div>
+            <div className="preview-foot">
+              <span className="avatar-stack">
+                <Avatar name="Amaya" id="a" size="sm" />
+                <Avatar name="Kasun" id="kasun" size="sm" />
+                <Avatar name="Nethmi" id="n1" size="sm" />
+                <Avatar name="Sahan" id="sahan" size="sm" />
+              </span>
+              <small>4 of 5 paid in</small>
+            </div>
+          </div>
+          <div className="preview-card preview-topup">
+            <span className="preview-arrow">↓</span>
+            <div>
+              <strong>Kasun topped up</strong>
+              <small>LankaQR · just now</small>
+            </div>
+            <span className="preview-plus">+Rs 20,000</span>
+          </div>
+          <div className="preview-card preview-spend">
+            <div>
+              <strong>Villa deposit</strong>
+              <small>Split 5 ways · Rs 9,000 each</small>
+            </div>
+            <span>−Rs 45,000</span>
+          </div>
+        </div>
+
+        <dl className="hero-stats">
+          <div>
+            <dt>20</dt>
+            <dd>friends in a squad</dd>
+          </div>
+          <div>
+            <dt>Rs 200k</dt>
+            <dd>top-up limit each</dd>
+          </div>
+          <div>
+            <dt>100%</dt>
+            <dd>of leftovers refunded</dd>
+          </div>
+        </dl>
       </section>
 
       <section className="auth-page">
         <form className="auth-form" onSubmit={submit}>
-          <h2>{signingUp ? "Open your account" : "Sign in"}</h2>
+          <h2>{signingUp ? "Create your account" : "Welcome back"}</h2>
           <p className="muted">
             {invited
               ? "You've been invited to a squad. Sign in or create an account to see it."
               : signingUp
                 ? "Takes a few seconds. No card needed until you top up."
-                : "Welcome back."}
+                : "Sign in to see your squads."}
           </p>
 
           {signingUp && (

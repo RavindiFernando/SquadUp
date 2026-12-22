@@ -69,22 +69,8 @@ export const refundStates: Record<RefundState, string> = {
   FAILED: "Failed",
 };
 
-/** A squad's passbook number, from its ID: "64AD 7888". */
-export function passbookNo(id: string): string {
-  const hex = id.replace(/-/g, "").toUpperCase();
-  return `${hex.slice(0, 4)} ${hex.slice(4, 8)}`;
-}
-
-/** Statement dates: "22 Dec" and "10:41". */
-export function statementDay(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
-}
-
-export function statementTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-}
-
-/** Money for statement columns: no "Rs", always two decimals, like a passbook. */
-export function figures(cents: number): string {
-  return (cents / 100).toLocaleString("en-LK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** "AS" for "Amaya Silva", "K" for "Kasun". */
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }

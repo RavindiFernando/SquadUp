@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { api, ApiError, type Member, type MemberBalance, type Shortfall } from "../api";
-import { figures, money, parseRupees } from "../format";
-import { Dialog, ErrorNote } from "../components/ui";
+import { money, parseRupees } from "../format";
+import { Avatar, Dialog, ErrorNote } from "../components/ui";
 
 /**
  * Pay a merchant from the pool. Each tagged member pays only their share, out of their own balance.
@@ -129,7 +129,7 @@ export function SpendDialog({
           </div>
         </fieldset>
 
-        <table className="ledger split-table">
+        <table className="split-table">
           <thead>
             <tr>
               <th scope="col">{method === "EQUAL" ? "For" : "Who"}</th>
@@ -153,19 +153,23 @@ export function SpendDialog({
                     {method === "EQUAL" ? (
                       <label className="check">
                         <input type="checkbox" checked={tagged.has(member.userId)} onChange={() => toggle(member.userId)} />
+                        <Avatar name={member.displayName} id={member.userId} size="sm" />
                         {nameOf(member.userId)}
                       </label>
                     ) : (
-                      nameOf(member.userId)
+                      <span className="check">
+                        <Avatar name={member.displayName} id={member.userId} size="sm" />
+                        {nameOf(member.userId)}
+                      </span>
                     )}
                   </th>
-                  <td className={`num mono${short ? " text-danger" : " muted"}`}>{figures(available)}</td>
+                  <td className={`num${short ? " text-danger" : " muted"}`}>{money(available)}</td>
                   <td className="num">
                     {method === "EQUAL" ? (
-                      <span className={`mono${short ? " text-danger" : ""}`}>{share != null ? figures(share) : "—"}</span>
+                      <span className={`strong${short ? " text-danger" : ""}`}>{share != null ? money(share) : "—"}</span>
                     ) : (
                       <input
-                        className="share-input mono"
+                        className="share-input num"
                         inputMode="decimal"
                         value={custom[member.userId] ?? ""}
                         onChange={(e) => setCustom({ ...custom, [member.userId]: e.target.value })}
@@ -183,7 +187,7 @@ export function SpendDialog({
               <tr>
                 <th scope="row">{remaining === 0 ? "Adds up" : remaining > 0 ? "Still to assign" : "Over the total by"}</th>
                 <td />
-                <td className={`num mono${remaining === 0 ? "" : " text-danger"}`}>{figures(Math.abs(remaining))}</td>
+                <td className={`num strong${remaining === 0 ? "" : " text-danger"}`}>{money(Math.abs(remaining))}</td>
               </tr>
             </tfoot>
           ) : null}

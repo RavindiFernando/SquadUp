@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { api, ApiError, type ActivityItem, type Member, type MemberBalance, type Squad, type Wallet } from "../api";
-import { dateTime, day, figures, money, passbookNo, refundStates, squadTypes, statementDay, statementTime, topupMethods } from "../format";
-import { Dialog, ErrorNote, Spinner, Stamp, usePoll, useToast } from "../components/ui";
+import { dateTime, day, money, refundStates, squadTypes, topupMethods } from "../format";
+import { Avatar, Badge, Dialog, ErrorNote, Spinner, TypeIcon, usePoll, useToast } from "../components/ui";
 import { TopUpDialog } from "../squad/TopUpDialog";
 import { SpendDialog } from "../squad/SpendDialog";
 import { linkProps, navigate } from "../router";
@@ -11,7 +11,7 @@ type Data = { squad: Squad; wallet: Wallet | null; activity: ActivityItem[] };
 type Totals = { spent: number; refunded: number };
 
 /**
- * One squad's passbook: the pool, each member's account and the statement. Polls every 2 seconds,
+ * One squad: the pool, each member's share and the activity. Polls every 2 seconds,
  * so a friend's payment, a gateway webhook or a Kafka event shows up without a refresh.
  */
 export function SquadPage({ id }: { id: string }) {
@@ -48,7 +48,7 @@ export function SquadPage({ id }: { id: string }) {
   if (error && !data) {
     return (
       <main className="page page-narrow">
-        <div className="sheet empty">
+        <div className="card empty">
           <h1>Can't open this squad</h1>
           <p className="muted">{error instanceof ApiError ? error.message : "Something went wrong."}</p>
           <a className="button" {...linkProps("/")}>
@@ -61,7 +61,7 @@ export function SquadPage({ id }: { id: string }) {
   if (!data) {
     return (
       <main className="page">
-        <Spinner label="Opening the passbook" />
+        <Spinner label="Opening the squad" />
       </main>
     );
   }
@@ -75,6 +75,11 @@ export function SquadPage({ id }: { id: string }) {
   const open = squad.status === "OPEN" && wallet?.status === "OPEN";
   const activeMembers = squad.members.filter((m) => m.active);
   const spentTotal = activity.filter((a) => a.kind === "SPEND").reduce((sum, a) => sum + a.amountCents, 0);
+  const spends = activity.filter((a) => a.kind === "SPEND").length;
+
+  const fundedCount = activeMembers.filter((m) => m.funded).length;
+  const statusBadge =
+    squad.status === "CLOSED" ? <Badge tone="red">Closed</Badge> : squad.status === "CLOSING" ? <Badge tone="amber">Closing</Badge> : <Badge tone="lime">Open</Badge>;
 
   return (
     <main className="page">
@@ -82,22 +87,42 @@ export function SquadPage({ id }: { id: string }) {
         ← All squads
       </a>
 
-      <header className="passbook-head">
-        <div>
-          <p className="kicker mono">
-            No. {passbookNo(squad.id)} · {squadTypes[squad.type]}
-          </p>
-          <h1 className="passbook-title">{squad.name}</h1>
-          <p className="muted">
+      <section className="squad-hero">
+        <div className="squad-hero-info">
+          <div className="squad-hero-tags">
+            <TypeIcon type={squad.type} />
+            <span className="chip-light">{squadTypes[squad.type]}</span>
+            {statusBadge}
+          </div>
+          <h1 className="squad-title">{squad.name}</h1>
+          <p className="squad-meta">
             Led by {isLead ? "you" : (names.get(squad.leadId) ?? "someone")} · {activeMembers.length}{" "}
             {activeMembers.length === 1 ? "member" : "members"}
             {squad.topupDeadline && squad.status === "OPEN" && <> · top up by {day(squad.topupDeadline)}</>}
             {squad.closesAt && squad.status === "OPEN" && <> · ends {day(squad.closesAt)}</>}
           </p>
+          <span className="avatar-stack">
+            {activeMembers.slice(0, 6).map((m) => (
+              <Avatar key={m.userId} name={m.displayName} id={m.userId} />
+            ))}
+            {activeMembers.length > 6 && <span className="avatar avatar-md av-more">+{activeMembers.length - 6}</span>}
+          </span>
         </div>
-        {squad.status === "CLOSED" && <Stamp tone="red">Closed</Stamp>}
-        {squad.status === "CLOSING" && <Stamp tone="amber">Closing</Stamp>}
-      </header>
+        <div className="squad-hero-pool">
+          <span className="label">In the pool</span>
+          <span className="pool-amount">{money(wallet?.poolCents ?? 0)}</span>
+          {open && iAmActive && (
+            <div className="hero-actions">
+              <button className="button button-lime" onClick={() => setDialog("topup")}>
+                Top up
+              </button>
+              <button className="button button-on-dark" onClick={() => setDialog("spend")} disabled={!wallet?.poolCents}>
+                Pay from the pool
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
 
       {!wallet && squad.status === "OPEN" && iAmActive && (
         <p className="notice">
@@ -109,53 +134,59 @@ export function SquadPage({ id }: { id: string }) {
           <Spinner /> Closing: the Wallet is refunding what's left of everyone's share.
         </p>
       )}
-      {!iAmActive && <p className="notice">You left this squad and your leftover was refunded. The statement stays here for you.</p>}
+      {!iAmActive && <p className="notice">You left this squad and your leftover was refunded. The activity stays here for you.</p>}
 
-      <section className="summary" aria-label="Balances">
-        <div className="summary-figure summary-main">
-          <span className="label">In the pool</span>
-          <span className="amount-xl">{money(wallet?.poolCents ?? 0)}</span>
-        </div>
-        <div className="summary-figure">
+      <section className="stats" aria-label="Balances">
+        <div className="stat stat-lime">
           <span className="label">Your share</span>
-          <span className="amount-lg">{money(mine?.availableCents ?? 0)}</span>
-          {!!mine?.reservedCents && <span className="muted small">+ {money(mine.reservedCents)} held for tickets</span>}
+          <span className="stat-value">{money(mine?.availableCents ?? 0)}</span>
+          <span className="stat-note">
+            {mine?.reservedCents ? `+ ${money(mine.reservedCents)} held for tickets` : `of ${money(meMember?.toppedUpCents ?? 0)} you paid in`}
+          </span>
         </div>
-        <div className="summary-figure">
+        <div className="stat">
           <span className="label">Spent together</span>
-          <span className="amount-lg">{money(spentTotal)}</span>
+          <span className="stat-value">{money(spentTotal)}</span>
+          <span className="stat-note">
+            {spends} {spends === 1 ? "payment" : "payments"}
+          </span>
         </div>
-        {open && iAmActive && (
-          <div className="summary-actions">
-            <button className="button button-primary" onClick={() => setDialog("topup")}>
-              Top up
-            </button>
-            <button className="button" onClick={() => setDialog("spend")} disabled={!wallet?.poolCents}>
-              Pay from the pool
-            </button>
-          </div>
-        )}
+        <div className="stat stat-mint">
+          <span className="label">Paid in</span>
+          <span className="stat-value">
+            {fundedCount} <small>of {activeMembers.length}</small>
+          </span>
+          <span className="stat-note">{fundedCount === activeMembers.length ? "everyone has topped up" : "members have topped up"}</span>
+        </div>
       </section>
 
-      {isLead && squad.inviteLink && <InviteLink link={squad.inviteLink} />}
+      {isLead && squad.inviteLink && open && <InviteLink link={squad.inviteLink} />}
 
-      <section className="block">
-        <h2 className="block-title">Members</h2>
-        <MembersTable
-          members={squad.members}
-          balances={balances}
-          totals={totals}
-          me={me.userId}
-          showActions={isLead && open}
-          leadId={squad.leadId}
-          onRemove={(member) => setDialog({ remove: member })}
-        />
-      </section>
+      <div className="columns">
+        <section className="card panel">
+          <header className="panel-head">
+            <h2>Members</h2>
+            <span className="count">{activeMembers.length}</span>
+          </header>
+          <MembersList
+            members={squad.members}
+            balances={balances}
+            totals={totals}
+            me={me.userId}
+            showActions={isLead && open}
+            leadId={squad.leadId}
+            onRemove={(member) => setDialog({ remove: member })}
+          />
+        </section>
 
-      <section className="block">
-        <h2 className="block-title">Statement</h2>
-        <Statement items={activity} names={names} me={me.userId} />
-      </section>
+        <section className="card panel">
+          <header className="panel-head">
+            <h2>Activity</h2>
+            {activity.length > 0 && <span className="count">{activity.length}</span>}
+          </header>
+          <ActivityFeed items={activity} names={names} me={me.userId} />
+        </section>
+      </div>
 
       {open && iAmActive && (
         <footer className="page-foot">
@@ -213,7 +244,7 @@ export function SquadPage({ id }: { id: string }) {
             {activeMembers.map((m) => (
               <li key={m.userId}>
                 <span>{m.userId === me.userId ? "You" : m.displayName}</span>
-                <span className="mono">{money(balances.get(m.userId)?.availableCents ?? 0)}</span>
+                <span className="num">{money(balances.get(m.userId)?.availableCents ?? 0)}</span>
               </li>
             ))}
           </ul>
@@ -271,19 +302,21 @@ function InviteLink({ link }: { link: string }) {
   }
   return (
     <section className="invite-link">
-      <label htmlFor="invite-link">Invite link</label>
+      <div className="invite-link-text">
+        <label htmlFor="invite-link">Invite your friends</label>
+        <p className="muted small">Send the link on WhatsApp. Anyone with it can join, up to 20 people.</p>
+      </div>
       <div className="invite-link-row">
         <input id="invite-link" readOnly value={link} onFocus={(e) => e.target.select()} />
-        <button className="button" onClick={copy}>
-          {copied ? "Copied" : "Copy"}
+        <button className="button button-primary" onClick={copy}>
+          {copied ? "Copied" : "Copy link"}
         </button>
       </div>
-      <p className="muted small">Send it on WhatsApp. Anyone with it can join, up to 20 people.</p>
     </section>
   );
 }
 
-function MembersTable({
+function MembersList({
   members,
   balances,
   totals,
@@ -300,7 +333,6 @@ function MembersTable({
   showActions: boolean;
   onRemove: (member: Member) => void;
 }) {
-  const anyRefunds = [...totals.values()].some((t) => t.refunded > 0);
   const sum = { in: 0, spent: 0, refunded: 0, left: 0 };
   members.forEach((m) => {
     sum.in += m.toppedUpCents;
@@ -310,184 +342,144 @@ function MembersTable({
   });
 
   return (
-    <table className="ledger members-table">
-      <thead>
-        <tr>
-          <th scope="col">Member</th>
-          <th scope="col" className="num hide-sm">
-            Paid in
-          </th>
-          <th scope="col" className="num hide-sm">
-            Spent
-          </th>
-          {anyRefunds && (
-            <th scope="col" className="num hide-sm">
-              Refunded
-            </th>
-          )}
-          <th scope="col" className="num">
-            Left
-          </th>
-          {showActions && (
-            <th scope="col" className="actions-col">
-              <span className="visually-hidden">Actions</span>
-            </th>
-          )}
-        </tr>
-      </thead>
-      <tbody>
+    <>
+      <ul className="members">
         {members.map((member) => {
           const t = totals.get(member.userId) ?? { spent: 0, refunded: 0 };
           const left = balances.get(member.userId)?.availableCents ?? 0;
+          const used = member.toppedUpCents ? Math.min(100, Math.round((left / member.toppedUpCents) * 100)) : 0;
           return (
-            <tr key={member.userId} className={member.active ? "" : "row-gone"}>
-              <th scope="row">
-                <span className="member-name">
-                  {member.displayName}
-                  {member.userId === me && <span className="muted"> (you)</span>}
-                </span>
-                <span className="member-notes">
-                  {member.userId === leadId && <span>lead</span>}
-                  {!member.active && <span>left the squad</span>}
-                  {member.active && !member.funded && <span className="note-warn">hasn't paid in</span>}
-                  <span className="show-sm mono">
-                    in {figures(member.toppedUpCents)} · spent {figures(t.spent)}
+            <li key={member.userId} className={member.active ? "member" : "member member-gone"}>
+              <Avatar name={member.displayName} id={member.userId} />
+              <div className="member-main">
+                <div className="member-line">
+                  <span className="member-name">
+                    {member.displayName}
+                    {member.userId === me && <span className="muted"> (you)</span>}
                   </span>
-                </span>
-              </th>
-              <td className="num mono hide-sm">{figures(member.toppedUpCents)}</td>
-              <td className="num mono hide-sm">{figures(t.spent)}</td>
-              {anyRefunds && <td className="num mono hide-sm">{figures(t.refunded)}</td>}
-              <td className="num mono strong">{figures(left)}</td>
-              {showActions && (
-                <td className="actions-col">
-                  {member.active && member.userId !== leadId && (
-                    <button className="link-button" onClick={() => onRemove(member)}>
+                  {member.userId === leadId && <Badge tone="lime">Lead</Badge>}
+                  {!member.active && <Badge>Left</Badge>}
+                  {member.active && !member.funded && <Badge tone="amber">Hasn't paid in</Badge>}
+                </div>
+                <div className="bar" title={`${money(left)} left of ${money(member.toppedUpCents)}`}>
+                  <span style={{ width: `${used}%` }} />
+                </div>
+                <div className="member-sub">
+                  <span className="num">Paid in {money(member.toppedUpCents)}</span>
+                  <span className="num">spent {money(t.spent)}</span>
+                  {t.refunded > 0 && <span className="num">refunded {money(t.refunded)}</span>}
+                  {showActions && member.active && member.userId !== leadId && (
+                    <button className="link-button link-danger member-remove" onClick={() => onRemove(member)}>
                       Remove
                     </button>
                   )}
-                </td>
-              )}
-            </tr>
+                </div>
+              </div>
+              <div className="member-amount">
+                <span className="member-left num">{money(left)}</span>
+                <span className="muted small">left</span>
+              </div>
+            </li>
           );
         })}
-      </tbody>
-      <tfoot>
-        <tr>
-          <th scope="row">Total</th>
-          <td className="num mono hide-sm">{figures(sum.in)}</td>
-          <td className="num mono hide-sm">{figures(sum.spent)}</td>
-          {anyRefunds && <td className="num mono hide-sm">{figures(sum.refunded)}</td>}
-          <td className="num mono strong">{figures(sum.left)}</td>
-          {showActions && <td />}
-        </tr>
-      </tfoot>
-    </table>
+      </ul>
+      <dl className="totals">
+        <div>
+          <dt>Paid in</dt>
+          <dd className="num">{money(sum.in)}</dd>
+        </div>
+        <div>
+          <dt>Spent</dt>
+          <dd className="num">{money(sum.spent)}</dd>
+        </div>
+        {sum.refunded > 0 && (
+          <div>
+            <dt>Refunded</dt>
+            <dd className="num">{money(sum.refunded)}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Left</dt>
+          <dd className="num strong">{money(sum.left)}</dd>
+        </div>
+      </dl>
+    </>
   );
 }
 
 const refundTone = { REQUESTED: "amber", SENT: "amber", CONFIRMED: "blue", FAILED: "red" } as const;
 
-/**
- * The statement, oldest first like a passbook, with the pool's running balance. Top-ups are money
- * in; payments and refunds are money out (a failed refund goes back to the member, so it moves nothing).
- */
-function Statement({ items, names, me }: { items: ActivityItem[]; names: Map<string, string>; me: string }) {
+/** Newest first: top-ups add to the pool; payments and refunds take from it (a failed refund takes nothing). */
+function ActivityFeed({ items, names, me }: { items: ActivityItem[]; names: Map<string, string>; me: string }) {
   const who = (id: string | null) => (id === me ? "you" : (id && names.get(id)) || "someone");
-  const rows = [...items].reverse();
-  const complete = items.length < 100; // the API returns the last 100 lines; a running balance needs them all
-  let balance = 0;
+  const Who = (id: string | null) => {
+    const name = who(id);
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  };
 
-  if (rows.length === 0) {
-    return <p className="statement-empty muted">No entries yet. Top-ups, payments and refunds are written here as they happen.</p>;
+  if (items.length === 0) {
+    return (
+      <div className="feed-empty">
+        <p>No activity yet.</p>
+        <p className="muted">Top-ups, payments and refunds show up here as they happen.</p>
+      </div>
+    );
   }
 
   return (
-    <table className="ledger statement">
-      <thead>
-        <tr>
-          <th scope="col" className="hide-sm">
-            Date
-          </th>
-          <th scope="col">Particulars</th>
-          <th scope="col" className="num hide-sm">
-            Out
-          </th>
-          <th scope="col" className="num hide-sm">
-            In
-          </th>
-          <th scope="col" className="num show-sm-cell">
-            Amount
-          </th>
-          {complete && (
-            <th scope="col" className="num hide-sm">
-              Balance
-            </th>
-          )}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((item) => {
-          const incoming = item.kind === "TOPUP";
-          const moves = !(item.kind === "REFUND" && item.state === "FAILED");
-          if (moves) balance += incoming ? item.amountCents : -item.amountCents;
-          const shares = Object.entries(item.shares ?? {});
-          return (
-            <tr key={`${item.kind}-${item.id}`}>
-              <td className="mono date-cell hide-sm" title={dateTime(item.at)}>
-                {statementDay(item.at)}
-                <span className="muted"> {statementTime(item.at)}</span>
-              </td>
-              <td>
-                {item.kind === "TOPUP" && (
-                  <>
-                    <span className="particular">Top-up by {who(item.memberId)}</span>
-                    <span className="sub">{topupMethods[item.detail as keyof typeof topupMethods] ?? item.detail}</span>
-                  </>
-                )}
-                {item.kind === "SPEND" && (
-                  <>
-                    <span className="particular">{item.detail || "Payment"}</span>
-                    <span className="sub">
-                      paid by {who(item.memberId)} · shares{" "}
-                      {shares.map(([m, cents], i) => (
-                        <span key={m} className="share">
-                          {i > 0 && ", "}
-                          {who(m)} <span className="mono">{figures(cents)}</span>
-                        </span>
-                      ))}
-                    </span>
-                  </>
-                )}
-                {item.kind === "REFUND" && (
-                  <>
-                    <span className="particular">
-                      Refund to {who(item.memberId)}{" "}
-                      {item.state && <Stamp tone={refundTone[item.state]}>{refundStates[item.state]}</Stamp>}
-                    </span>
-                    <span className="sub">
-                      back to the card or account {item.memberId === me ? "you" : "they"} paid with
-                    </span>
-                  </>
-                )}
-                <span className="sub show-sm mono">
-                  {statementDay(item.at)} {statementTime(item.at)}
-                </span>
-              </td>
-              <td className="num mono hide-sm">
-                {incoming ? "" : <span className={moves ? "" : "struck"}>{figures(item.amountCents)}</span>}
-              </td>
-              <td className="num mono hide-sm in">{incoming ? figures(item.amountCents) : ""}</td>
-              <td className={`num mono show-sm-cell${incoming ? " in" : ""}`}>
-                {incoming ? "+" : "−"}
-                {figures(item.amountCents)}
-              </td>
-              {complete && <td className="num mono hide-sm muted">{figures(balance)}</td>}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <ul className="feed">
+      {items.map((item) => {
+        const incoming = item.kind === "TOPUP";
+        const failed = item.kind === "REFUND" && item.state === "FAILED";
+        const shares = Object.entries(item.shares ?? {});
+        return (
+          <li key={`${item.kind}-${item.id}`} className="feed-item">
+            <span className={`feed-icon feed-${item.kind.toLowerCase()}`} aria-hidden="true">
+              {item.kind === "TOPUP" ? "↓" : item.kind === "SPEND" ? "↑" : "↩"}
+            </span>
+            <div className="feed-main">
+              {item.kind === "TOPUP" && (
+                <>
+                  <span className="feed-title">{Who(item.memberId)} topped up</span>
+                  <span className="feed-sub">
+                    {topupMethods[item.detail as keyof typeof topupMethods] ?? item.detail} · {dateTime(item.at)}
+                  </span>
+                </>
+              )}
+              {item.kind === "SPEND" && (
+                <>
+                  <span className="feed-title">{item.detail || "Payment"}</span>
+                  <span className="feed-sub">
+                    Paid by {who(item.memberId)} · {dateTime(item.at)}
+                  </span>
+                  <span className="shares">
+                    {shares.map(([m, cents]) => (
+                      <span key={m} className="share">
+                        {Who(m)} <span className="num">{money(cents)}</span>
+                      </span>
+                    ))}
+                  </span>
+                </>
+              )}
+              {item.kind === "REFUND" && (
+                <>
+                  <span className="feed-title">
+                    Refund to {who(item.memberId)} {item.state && <Badge tone={refundTone[item.state]}>{refundStates[item.state]}</Badge>}
+                  </span>
+                  <span className="feed-sub">
+                    To the card or account {item.memberId === me ? "you" : "they"} paid with · {dateTime(item.at)}
+                  </span>
+                </>
+              )}
+            </div>
+            <span className={`feed-amount num${incoming ? " in" : ""}${failed ? " struck" : ""}`}>
+              {incoming ? "+" : "−"}
+              {money(item.amountCents)}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

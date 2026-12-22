@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { api, ApiError, type TopupIntent, type TopupMethod } from "../api";
-import { figures, money, parseRupees, topupMethods } from "../format";
-import { Dialog, ErrorNote, Stamp } from "../components/ui";
+import { money, parseRupees, topupMethods } from "../format";
+import { Dialog, ErrorNote } from "../components/ui";
 
 const CAP_CENTS = 200_000 * 100; // the Wallet enforces it; shown here so nobody is surprised
 const QUICK = [5_000, 10_000, 20_000];
 
 /**
  * Step 1 asks the Wallet for a top-up (it checks the cap and opens a payment at the gateway).
- * Step 2 is the gateway's checkout, drawn as a payment slip: paying makes the mock gateway send its
+ * Step 2 is the gateway's checkout: paying makes the mock gateway send its
  * signed webhook, and the Wallet credits the share only then.
  */
 export function TopUpDialog({
@@ -61,12 +61,24 @@ export function TopUpDialog({
   if (intent) {
     return (
       <Dialog title="Checkout" onClose={onClose}>
-        <div className="slip">
-          <div className="slip-head">
-            <span>Mock gateway</span>
-            <span className="mono">{intent.paymentId.slice(0, 16)}…</span>
+        <div className="checkout">
+          <div className="checkout-head">
+            <span className="checkout-brand">
+              <span className="lock" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                  <rect x="5" y="11" width="14" height="9" rx="2" />
+                  <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                </svg>
+              </span>
+              Mock gateway
+            </span>
+            <span className="checkout-id">{intent.paymentId.slice(0, 13)}…</span>
           </div>
-          <dl className="slip-lines">
+          <div className="checkout-amount">
+            <span className="label">You pay</span>
+            <span className="checkout-total num">{money(intent.amountCents)}</span>
+          </div>
+          <dl className="checkout-lines">
             <div>
               <dt>Pay to</dt>
               <dd>SquadUp pool</dd>
@@ -75,18 +87,20 @@ export function TopUpDialog({
               <dt>Method</dt>
               <dd>{topupMethods[method]}</dd>
             </div>
-            <div className="slip-total">
-              <dt>Amount</dt>
-              <dd className="mono">Rs {figures(intent.amountCents)}</dd>
-            </div>
           </dl>
           {method === "LANKAQR" && <FakeQr seed={intent.paymentId} />}
           {paid && (
-            <div className="slip-stamp">
-              <Stamp tone="green">Paid</Stamp>
+            <div className="paid-check" role="status">
+              <span className="paid-tick" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m5 12.5 4.5 4.5L19 7.5" />
+                </svg>
+              </span>
+              <strong>Paid</strong>
+              <span>Waiting for the gateway to confirm…</span>
             </div>
           )}
-          <p className="slip-note">
+          <p className="checkout-note">
             A stand-in for the bank's or card network's page; no real money moves. Paying sends the Wallet a signed webhook,
             and your share is credited only when it arrives.
           </p>
@@ -180,7 +194,7 @@ function FakeQr({ seed }: { seed: string }) {
         const x = i % size;
         const y = Math.floor(i / size);
         const c = corner(x, y);
-        return (c ?? on) ? <rect key={i} x={x} y={y} width="1" height="1" fill="#1d1b16" /> : null;
+        return (c ?? on) ? <rect key={i} x={x} y={y} width="1" height="1" fill="#0d1f18" /> : null;
       })}
     </svg>
   );

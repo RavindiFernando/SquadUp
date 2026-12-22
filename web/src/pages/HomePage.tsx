@@ -1,25 +1,29 @@
 import { useState, type FormEvent } from "react";
 import { api, ApiError, type SquadSummary, type SquadType } from "../api";
-import { date, passbookNo, squadTypes } from "../format";
-import { Dialog, ErrorNote, Spinner, Stamp, usePoll } from "../components/ui";
+import { date, squadTypes } from "../format";
+import { Badge, Dialog, ErrorNote, Spinner, TypeIcon, usePoll } from "../components/ui";
 import { linkProps, navigate } from "../router";
+import { useSession } from "../session";
 
 export function HomePage() {
+  const me = useSession()!;
   const { data: squads, error } = usePoll(api.mySquads, 10_000, []);
   const [creating, setCreating] = useState(false);
 
   const current = squads?.filter((s) => s.active && s.status !== "CLOSED") ?? [];
   const past = squads?.filter((s) => !s.active || s.status === "CLOSED") ?? [];
+  const first = me.displayName.split(" ")[0];
 
   return (
     <main className="page">
       <header className="page-head">
         <div>
-          <p className="kicker">Your passbooks</p>
-          <h1>Squads</h1>
+          <p className="eyebrow">Hi {first}</p>
+          <h1>Your squads</h1>
+          <p className="muted">One pool per plan. Top up your share, pay together, get the rest back.</p>
         </div>
         <button className="button button-primary" onClick={() => setCreating(true)}>
-          Start a squad
+          <Plus /> Start a squad
         </button>
       </header>
 
@@ -27,24 +31,42 @@ export function HomePage() {
       {!squads && !error && <Spinner label="Loading your squads" />}
 
       {squads && squads.length === 0 && (
-        <div className="sheet empty">
-          <h2>No squads yet</h2>
-          <p className="muted">
-            Start one for your next trip and send the invite link to your friends. If someone sent you a link, open it and
-            you'll land here with the squad.
-          </p>
-          <button className="button button-primary" onClick={() => setCreating(true)}>
-            Start a squad
-          </button>
-        </div>
+        <section className="empty-hero">
+          <div>
+            <h2>No squads yet</h2>
+            <p>
+              Start one for your next trip and send the invite link to your friends. If someone sent you a link, open it and
+              you'll land here with the squad.
+            </p>
+            <button className="button button-lime" onClick={() => setCreating(true)}>
+              <Plus /> Start a squad
+            </button>
+          </div>
+          <div className="empty-icons" aria-hidden="true">
+            {(Object.keys(squadTypes) as SquadType[]).map((t) => (
+              <TypeIcon key={t} type={t} />
+            ))}
+          </div>
+        </section>
       )}
 
-      {current.length > 0 && <SquadList squads={current} />}
+      {current.length > 0 && (
+        <SquadGrid squads={current}>
+          <li>
+            <button className="squad-card squad-card-new" onClick={() => setCreating(true)}>
+              <span className="new-plus">
+                <Plus />
+              </span>
+              <span>Start a new squad</span>
+            </button>
+          </li>
+        </SquadGrid>
+      )}
 
       {past.length > 0 && (
         <>
           <h2 className="section-label">Closed and left</h2>
-          <SquadList squads={past} />
+          <SquadGrid squads={past} />
         </>
       )}
 
@@ -53,27 +75,42 @@ export function HomePage() {
   );
 }
 
-function SquadList({ squads }: { squads: SquadSummary[] }) {
+function Plus() {
   return (
-    <ul className="squad-list">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function SquadGrid({ squads, children }: { squads: SquadSummary[]; children?: React.ReactNode }) {
+  return (
+    <ul className="squad-grid">
       {squads.map((squad) => {
-        const stamp = !squad.active ? "Left" : squad.status === "CLOSING" ? "Closing" : squad.status === "CLOSED" ? "Closed" : null;
+        const status = !squad.active ? "Left" : squad.status === "CLOSING" ? "Closing" : squad.status === "CLOSED" ? "Closed" : "Open";
+        const tone = status === "Open" ? "green" : status === "Closing" ? "amber" : "neutral";
         return (
           <li key={squad.id}>
-            <a className="squad-row" {...linkProps(`/squads/${squad.id}`)}>
-              <span className="squad-row-no mono">No. {passbookNo(squad.id)}</span>
-              <span className="squad-row-name">{squad.name}</span>
-              <span className="squad-row-meta">
-                {squadTypes[squad.type]} · {squad.memberCount} {squad.memberCount === 1 ? "member" : "members"}
-                {squad.role === "LEAD" ? " · you lead" : ""}
+            <a className="squad-card" {...linkProps(`/squads/${squad.id}`)}>
+              <span className="squad-card-top">
+                <TypeIcon type={squad.type} />
+                <Badge tone={tone}>{status}</Badge>
               </span>
-              <span className="squad-row-end">
-                {stamp ? <Stamp tone={stamp === "Closing" ? "amber" : "ink"}>{stamp}</Stamp> : <span className="mono muted">{date(squad.createdAt)}</span>}
+              <span className="squad-card-name">{squad.name}</span>
+              <span className="squad-card-meta">
+                {squadTypes[squad.type]} · {squad.memberCount} {squad.memberCount === 1 ? "member" : "members"}
+              </span>
+              <span className="squad-card-foot">
+                <span>{squad.role === "LEAD" ? "You lead" : "Member"} · since {date(squad.createdAt)}</span>
+                <span className="go" aria-hidden="true">
+                  →
+                </span>
               </span>
             </a>
           </li>
         );
       })}
+      {children}
     </ul>
   );
 }
@@ -115,10 +152,11 @@ function CreateSquadDialog({ onClose }: { onClose: () => void }) {
 
         <fieldset className="field">
           <legend>Kind</legend>
-          <div className="options" role="radiogroup">
+          <div className="options options-types" role="radiogroup">
             {(Object.keys(squadTypes) as SquadType[]).map((t) => (
               <label key={t} className={t === type ? "option selected" : "option"}>
                 <input type="radio" name="type" value={t} checked={t === type} onChange={() => setType(t)} />
+                <TypeIcon type={t} />
                 {squadTypes[t]}
               </label>
             ))}

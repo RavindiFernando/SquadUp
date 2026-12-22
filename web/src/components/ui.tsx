@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import type { SquadType } from "../api";
+import { initials } from "../format";
 
 // ------------------------------------------------------------------ dialog
 
@@ -67,9 +69,73 @@ export const useToast = () => useContext(ToastContext);
 
 // ------------------------------------------------------------------ bits
 
-/** A rubber stamp: how the passbook marks a refund, a closed plan or a paid slip. */
-export function Stamp({ children, tone = "ink" }: { children: ReactNode; tone?: "ink" | "green" | "blue" | "red" | "amber" }) {
-  return <span className={`stamp stamp-${tone}`}>{children}</span>;
+export type Tone = "neutral" | "green" | "lime" | "blue" | "red" | "amber";
+
+/** A small status pill: a refund's state, a closed plan, the lead. */
+export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: Tone }) {
+  return <span className={`badge badge-${tone}`}>{children}</span>;
+}
+
+const avatarColours = ["av-lime", "av-forest", "av-mint", "av-sky", "av-rose", "av-violet"];
+
+/** Initials in a coloured circle; the colour follows the person, so it stays the same everywhere. */
+export function Avatar({ name, id, size = "md" }: { name: string; id: string; size?: "sm" | "md" | "lg" }) {
+  let hash = 0;
+  for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return (
+    <span className={`avatar avatar-${size} ${avatarColours[hash % avatarColours.length]}`} aria-hidden="true">
+      {initials(name)}
+    </span>
+  );
+}
+
+export function LogoMark({ size = 32 }: { size?: number }) {
+  return (
+    <svg className="logo-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="9" fill="#0f3b2c" />
+      <circle cx="13" cy="16" r="6.5" fill="#c6f36d" />
+      <circle cx="19.5" cy="16" r="6.5" fill="none" stroke="#fff" strokeWidth="2.2" />
+    </svg>
+  );
+}
+
+const typePaths: Record<SquadType, ReactNode> = {
+  TRIP: (
+    <>
+      <path d="M3 11 21 3l-7 18-2.6-7.4L3 11Z" />
+      <path d="M11.4 13.6 21 3" />
+    </>
+  ),
+  EVENT: (
+    <>
+      <path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7Z" />
+      <path d="M14 7.5v9" strokeDasharray="2 2" />
+    </>
+  ),
+  HOUSE: (
+    <>
+      <path d="m3 11 9-7 9 7" />
+      <path d="M5.5 9.5V20h13V9.5" />
+      <path d="M10 20v-5h4v5" />
+    </>
+  ),
+  GIFT: (
+    <>
+      <path d="M4.5 11h15v9h-15z" />
+      <path d="M3.5 7.5h17V11h-17zM12 7.5V20" />
+      <path d="M12 7.5C10.5 4.5 7 4.5 7 6.2s3 1.3 5 1.3Zm0 0c1.5-3 5-3 5-1.3s-3 1.3-5 1.3Z" />
+    </>
+  ),
+};
+
+export function TypeIcon({ type }: { type: SquadType }) {
+  return (
+    <span className="type-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        {typePaths[type]}
+      </svg>
+    </span>
+  );
 }
 
 export function Spinner({ label }: { label?: string }) {
