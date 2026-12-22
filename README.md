@@ -18,6 +18,7 @@ This is a portfolio project. Payments run through a mock gateway; no real money 
 | Events between services | Outbox relay to Kafka, idempotent consumers, dead-letter topics |
 | Mock payment gateway | Payments and refunds with HMAC-signed webhooks |
 | Containers | One multi-stage Dockerfile for both services, one for the web app; the whole stack runs from Docker Compose |
+| CI/CD | GitHub Actions tests every push; passing pushes to `main` publish the three images to the GitHub Container Registry |
 | Observability | OpenTelemetry traces that cross Kafka, business metrics, JSON logs, a Grafana dashboard |
 | Ticketing service (v2) | Not started |
 
@@ -29,7 +30,7 @@ This is a portfolio project. Payments run through a mock gateway; no real money 
 | Services | Java 21, Spring Boot 4.2, Spring Security (JWT), JDBC with Flyway migrations |
 | Data and events | PostgreSQL 16 (a schema per service), Kafka with a transactional outbox |
 | Testing | JUnit 5, Testcontainers, jqwik property tests, k6 load tests |
-| Operations | Docker Compose, GitHub Actions, OpenTelemetry with Grafana, Prometheus, Tempo and Loki |
+| Operations | Docker Compose, GitHub Actions CI/CD (images published to GHCR), OpenTelemetry with Grafana, Prometheus, Tempo and Loki |
 
 ## How it fits together
 
@@ -119,6 +120,14 @@ open http://localhost:8080
 
 To play a squad of friends, create an account, start a squad and copy its invite link. Open the link in a second tab and create a second account there: each tab keeps its own sign-in. Top up from both, pay from the pool, then close the plan and watch the refunds arrive.
 
+To skip the build, use the images CI publishes from `main` to the GitHub Container Registry:
+
+```bash
+export SQUADUP_IMAGES=ghcr.io/ravindifernando/squadup SQUADUP_TAG=latest
+docker compose --profile app pull
+docker compose --profile app up -d --no-build
+```
+
 Grafana is on http://localhost:3000 (Dashboards > SquadUp > SquadUp overview). `python3 scripts/e2e_demo.py` runs the same flow through the APIs. Stop everything with `docker compose --profile app down`.
 
 Or run the services yourself, with Java 21 and Maven. Here Compose starts only PostgreSQL 16 and Kafka; run each service in its own terminal (Squad on :8081, Wallet on :8082):
@@ -196,7 +205,7 @@ mvn test
 | `SquadRulesTest` | 30 simultaneous joins never take a squad past 20; only the lead removes or closes; deadline notices go out once |
 | `SplitCalculatorPropertiesTest` | jqwik: shares always sum to the total and differ by at most one cent |
 
-GitHub Actions runs the whole suite, type-checks and builds the web app, and builds all three Docker images on every push and pull request.
+GitHub Actions runs the whole suite, type-checks and builds the web app, and builds all three Docker images on every push and pull request. When a push to `main` passes, it also publishes the images to the GitHub Container Registry as `ghcr.io/ravindifernando/squadup/{squad-service,wallet-service,web}`, tagged `latest` and with the commit SHA.
 
 ### Load tests
 

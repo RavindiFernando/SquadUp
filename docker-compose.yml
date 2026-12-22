@@ -61,7 +61,7 @@ services:
       context: .
       args:
         SERVICE: squad-service
-    image: squadup/squad-service:local
+    image: ${SQUADUP_IMAGES:-squadup}/squad-service:${SQUADUP_TAG:-local}
     profiles: [app]
     ports:
       - "8081:8081"
@@ -92,7 +92,7 @@ services:
       context: .
       args:
         SERVICE: wallet-service
-    image: squadup/wallet-service:local
+    image: ${SQUADUP_IMAGES:-squadup}/wallet-service:${SQUADUP_TAG:-local}
     profiles: [app]
     ports:
       - "8082:8082"
@@ -111,7 +111,7 @@ services:
   web:
     build:
       context: web
-    image: squadup/web:local
+    image: ${SQUADUP_IMAGES:-squadup}/web:${SQUADUP_TAG:-local}
     profiles: [app]
     ports:
       - "8080:8080"
