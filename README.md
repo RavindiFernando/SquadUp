@@ -4,7 +4,7 @@
 
 A shared group wallet: friends top up their share before a plan, spend from one pool, and get any leftover back fairly. Each payment is charged only to the people it was for, so nobody fronts money and nobody settles up afterwards.
 
-This is a portfolio project. Payments run through a mock gateway; no real money moves.
+Payments run through a mock gateway for now; no real money moves.
 
 ![A squad in the SquadUp web app: the pool, each member's share with what they paid in and spent, and the activity feed](docs/web-app.png)
 
