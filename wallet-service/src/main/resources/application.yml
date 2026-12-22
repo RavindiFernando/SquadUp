@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: wallet-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/squadup
+    username: squadup
+    password: squadup
+    hikari:
+      # Each service owns one schema and never reads another's.
+      schema: wallet
+  flyway:
+    schemas: wallet
+    default-schema: wallet
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      acks: all
+    consumer:
+      group-id: wallet-service
+      auto-offset-reset: earliest
+
+server:
+  port: 8082
+
+squadup:
+  jwt:
+    # Must match the Squad service, which issues the tokens. Override outside local dev.
+    secret: ${SQUADUP_JWT_SECRET:local-dev-jwt-secret-change-me-0123456789}
+  wallet:
+    topup-cap-cents: 20000000   # Rs 200,000 per member per plan
+    topup-intent-ttl: 30m
+  gateway:
+    # Shared secret for HMAC-SHA256 webhook signatures. Override outside local dev.
+    webhook-secret: ${SQUADUP_GATEWAY_WEBHOOK_SECRET:local-dev-secret}
+    base-url: http://localhost:${local.server.port:${server.port}}/mock-gateway
+  mock-gateway:
+    # The local test gateway, served by this app under /mock-gateway. No real money moves.
+    enabled: true
+    webhook-url: http://localhost:${local.server.port:${server.port}}/api/gateway/webhooks
+    settle-delay: 1s
+  jobs:
+    enabled: true
+  ledger:
+    invariant-check-cron: "0 0 3 * * *"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

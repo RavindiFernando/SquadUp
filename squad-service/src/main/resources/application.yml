@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: squad-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/squadup
+    username: squadup
+    password: squadup
+    hikari:
+      # Each service owns one schema and never reads another's.
+      schema: squad
+  flyway:
+    schemas: squad
+    default-schema: squad
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      acks: all
+    consumer:
+      group-id: squad-service
+      auto-offset-reset: earliest
+
+server:
+  port: 8081
+
+squadup:
+  jwt:
+    # Shared with every service that verifies tokens. Override outside local dev.
+    secret: ${SQUADUP_JWT_SECRET:local-dev-jwt-secret-change-me-0123456789}
+    ttl: 12h
+  squad:
+    max-members: 20
+    invite-base-url: http://localhost:8081/api/squads/join/
+    reminder-before-deadline: 24h
+  jobs:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
