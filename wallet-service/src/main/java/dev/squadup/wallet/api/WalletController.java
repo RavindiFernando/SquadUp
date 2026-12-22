@@ -68,6 +68,13 @@ public class WalletController {
         return wallet.refunds(squadId);
     }
 
+    /** Top-ups, spends and refunds, newest first. */
+    @GetMapping("/{squadId}/activity")
+    public List<WalletModels.ActivityItem> activity(@PathVariable UUID squadId, @AuthenticationPrincipal Jwt caller) {
+        requireMemberOrAdmin(squadId, caller);
+        return wallet.activity(squadId);
+    }
+
     /** Starts a top-up for the caller; they finish paying at the returned checkout URL. */
     @PostMapping("/{squadId}/topups")
     @ResponseStatus(HttpStatus.CREATED)

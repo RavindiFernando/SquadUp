@@ -32,7 +32,8 @@ squadup:
     ttl: 12h
   squad:
     max-members: 20
-    invite-base-url: http://localhost:8081/api/squads/join/
+    # Where invite links open: the web app's join page.
+    invite-base-url: ${SQUADUP_INVITE_BASE_URL:http://localhost:8080/join/}
     reminder-before-deadline: 24h
   jobs:
     enabled: true

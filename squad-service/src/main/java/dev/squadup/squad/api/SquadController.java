@@ -1,5 +1,6 @@
 package dev.squadup.squad.api;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import dev.squadup.squad.auth.AuthService;
 import dev.squadup.squad.auth.AuthService.Session;
 import dev.squadup.squad.squad.SquadModels.CreateSquad;
+import dev.squadup.squad.squad.SquadModels.InvitePreview;
+import dev.squadup.squad.squad.SquadModels.SquadSummary;
 import dev.squadup.squad.squad.SquadModels.SquadView;
 import dev.squadup.squad.squad.SquadService;
 
@@ -46,6 +49,16 @@ public class SquadController {
     @PostMapping("/auth/login")
     public Session signIn(@RequestBody SignInRequest request) {
         return auth.signIn(request.email(), request.password());
+    }
+
+    @GetMapping("/squads")
+    public List<SquadSummary> mine(@AuthenticationPrincipal Jwt caller) {
+        return squads.mine(userId(caller));
+    }
+
+    @GetMapping("/squads/invites/{inviteToken}")
+    public InvitePreview preview(@PathVariable String inviteToken, @AuthenticationPrincipal Jwt caller) {
+        return squads.preview(inviteToken, userId(caller));
     }
 
     @PostMapping("/squads")

@@ -17,6 +17,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import dev.squadup.wallet.IntegrationTest;
 import dev.squadup.wallet.gateway.WebhookSignature;
+import dev.squadup.wallet.split.SplitMethod;
+import dev.squadup.wallet.wallet.WalletModels;
 
 @AutoConfigureMockMvc
 class WalletApiTest extends IntegrationTest {
@@ -107,6 +109,33 @@ class WalletApiTest extends IntegrationTest {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.shortfalls[0].memberId").value(squad.get(1).toString()))
                 .andExpect(jsonPath("$.shortfalls[0].neededCents").value(1_000 * RS));
+    }
+
+    @Test
+    void theActivityFeedListsTopupsSpendsAndRefundsNewestFirst() throws Exception {
+        List<UUID> squad = people(3);
+        UUID id = newSquad(squad);
+        topUp(id, squad.get(0), 5_000);
+        topUp(id, squad.get(1), 5_000);
+        wallet.spend(id, squad.get(0).toString(), "dinner", new WalletModels.SpendCommand(UUID.randomUUID(), 3_001 * RS,
+                SplitMethod.EQUAL, List.of(squad.get(0), squad.get(1)), null, null, "Dinner at the Chill Cafe"));
+        wallet.leave(id, squad.get(1));
+
+        mvc.perform(get("/api/wallets/{id}/activity", id).header("Authorization", bearer(squad.get(2))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[0].kind").value("REFUND"))
+                .andExpect(jsonPath("$[0].memberId").value(squad.get(1).toString()))
+                .andExpect(jsonPath("$[0].amountCents").value(5_000 * RS - 1_500 * RS - 50))
+                .andExpect(jsonPath("$[0].state").value("REQUESTED"))
+                .andExpect(jsonPath("$[1].kind").value("SPEND"))
+                .andExpect(jsonPath("$[1].memberId").value(squad.get(0).toString()))
+                .andExpect(jsonPath("$[1].detail").value("Dinner at the Chill Cafe"))
+                .andExpect(jsonPath("$[1].shares.length()").value(2))
+                .andExpect(jsonPath("$[2].kind").value("TOPUP"))
+                .andExpect(jsonPath("$[2].detail").value("CARD"));
+        mvc.perform(get("/api/wallets/{id}/activity", id).header("Authorization", bearer(UUID.randomUUID())))
+                .andExpect(status().isForbidden());
     }
 
     private String bearer(UUID user) {

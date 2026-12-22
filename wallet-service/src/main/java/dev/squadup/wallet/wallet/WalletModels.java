@@ -1,5 +1,6 @@
 package dev.squadup.wallet.wallet;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -38,6 +39,17 @@ public final class WalletModels {
     }
 
     public record RefundView(long id, long topupId, UUID memberId, long amountCents, RefundState state) {
+    }
+
+    public enum ActivityKind { TOPUP, SPEND, REFUND }
+
+    /**
+     * One line of a squad's statement, newest first. {@code memberId} is who topped up, who paid or who
+     * is being refunded. {@code detail} is the top-up method or the spend's description; {@code state} is
+     * set for refunds; {@code shares} (what each tagged member paid) for spends.
+     */
+    public record ActivityItem(ActivityKind kind, long id, OffsetDateTime at, UUID memberId, long amountCents, String detail,
+                               RefundState state, Map<UUID, Long> shares) {
     }
 
     /**

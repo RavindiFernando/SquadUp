@@ -35,25 +35,54 @@ jobs:
           path: '**/target/surefire-reports/'
           retention-days: 7
 
+  web:
+    name: Web app
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # Type-checks with TypeScript, then builds the production bundle.
+      - run: npm ci --no-fund --no-audit
+      - run: npm run build
+
   images:
     name: Docker images
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       matrix:
-        service: [squad-service, wallet-service]
+        include:
+          - image: squad-service
+            context: .
+            args: SERVICE=squad-service
+          - image: wallet-service
+            context: .
+            args: SERVICE=wallet-service
+          - image: web
+            context: web
+            args: ''
     steps:
       - uses: actions/checkout@v5
 
       - uses: docker/setup-buildx-action@v3
 
-      # Builds each service image to prove the Dockerfile works; nothing is pushed to a registry.
-      - name: Build ${{ matrix.service }}
+      # Builds each image to prove its Dockerfile works; nothing is pushed to a registry.
+      - name: Build ${{ matrix.image }}
         uses: docker/build-push-action@v6
         with:
-          context: .
-          build-args: SERVICE=${{ matrix.service }}
-          tags: squadup/${{ matrix.service }}:ci
+          context: ${{ matrix.context }}
+          build-args: ${{ matrix.args }}
+          tags: squadup/${{ matrix.image }}:ci
           push: false
-          cache-from: type=gha,scope=${{ matrix.service }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}

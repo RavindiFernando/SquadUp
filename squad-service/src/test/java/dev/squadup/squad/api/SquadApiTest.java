@@ -85,6 +85,41 @@ class SquadApiTest extends IntegrationTest {
                 .andExpect(status().isConflict()); // the link stops working once the plan is closing
     }
 
+    @Test
+    void theHomeScreenListsMySquadsAndAnInviteShowsWhatIAmJoining() throws Exception {
+        Session lead = newUser("Amaya");
+        Session friend = newUser("Kasun");
+        SquadView trip = newSquad(lead);
+        SquadView gift = squads.create(lead.userId(),
+                new dev.squadup.squad.squad.SquadModels.CreateSquad("Gift for Sahan", dev.squadup.squad.squad.SquadModels.SquadType.GIFT,
+                        null, null));
+
+        mvc.perform(get("/api/squads/invites/{token}", inviteToken(trip)).header("Authorization", bearer(friend)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Ella trip"))
+                .andExpect(jsonPath("$.leadName").value("Amaya"))
+                .andExpect(jsonPath("$.memberCount").value(1))
+                .andExpect(jsonPath("$.maxMembers").value(20))
+                .andExpect(jsonPath("$.alreadyMember").value(false));
+        mvc.perform(get("/api/squads/invites/{token}", "not-a-real-token").header("Authorization", bearer(friend)))
+                .andExpect(status().isNotFound());
+
+        squads.join(inviteToken(trip), friend.userId());
+
+        mvc.perform(get("/api/squads").header("Authorization", bearer(lead)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(gift.id().toString()))
+                .andExpect(jsonPath("$[1].memberCount").value(2))
+                .andExpect(jsonPath("$[1].role").value("LEAD"));
+        mvc.perform(get("/api/squads").header("Authorization", bearer(friend)))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].role").value("MEMBER"))
+                .andExpect(jsonPath("$[0].active").value(true));
+        mvc.perform(get("/api/squads/invites/{token}", inviteToken(trip)).header("Authorization", bearer(friend)))
+                .andExpect(jsonPath("$.alreadyMember").value(true));
+    }
+
     private static String bearer(Session session) {
         return "Bearer " + session.token();
     }

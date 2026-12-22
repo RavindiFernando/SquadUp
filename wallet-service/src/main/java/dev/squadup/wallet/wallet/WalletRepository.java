@@ -2,15 +2,21 @@ package dev.squadup.wallet.wallet;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import dev.squadup.wallet.refund.RefundAllocator.RefundableTopup;
+import dev.squadup.wallet.wallet.WalletModels.ActivityItem;
+import dev.squadup.wallet.wallet.WalletModels.ActivityKind;
 import dev.squadup.wallet.wallet.WalletModels.RefundState;
 import dev.squadup.wallet.wallet.WalletModels.RefundView;
 import dev.squadup.wallet.wallet.WalletModels.TopupMethod;
@@ -222,6 +228,56 @@ public class WalletRepository {
                 .param("description", description)
                 .param("tx", transactionId)
                 .update();
+    }
+
+    /** The squad's top-ups, spends and refunds, newest first, with each spend's per-member shares from the ledger. */
+    public List<ActivityItem> activity(UUID squadId, int limit) {
+        Map<Long, Map<UUID, Long>> shares = new HashMap<>();
+        jdbc.sql("""
+                        SELECT s.id, a.owner_id, e.amount_cents FROM spends s
+                        JOIN ledger_entries e ON e.transaction_id = s.ledger_transaction_id
+                        JOIN ledger_accounts a ON a.id = e.account_id
+                        WHERE s.squad_id = :squadId AND a.type = 'MEMBER'""")
+                .param("squadId", squadId)
+                .query(rs -> {
+                    shares.computeIfAbsent(rs.getLong("id"), id -> new TreeMap<>())
+                            .put(rs.getObject("owner_id", UUID.class), rs.getLong("amount_cents"));
+                });
+        return jdbc.sql("""
+                        SELECT * FROM (
+                            SELECT 'TOPUP' AS kind, id, created_at AS at, member_id::text AS member, amount_cents,
+                                   method AS detail, NULL AS state
+                            FROM topups WHERE squad_id = :squadId
+                            UNION ALL
+                            SELECT 'SPEND', s.id, s.created_at, t.caller_id, s.total_cents, s.description, NULL
+                            FROM spends s JOIN ledger_transactions t ON t.id = s.ledger_transaction_id
+                            WHERE s.squad_id = :squadId
+                            UNION ALL
+                            SELECT 'REFUND', id, created_at, member_id::text, amount_cents, NULL, state
+                            FROM refunds WHERE squad_id = :squadId
+                        ) activity
+                        ORDER BY at DESC, kind, id DESC
+                        LIMIT :limit""")
+                .param("squadId", squadId)
+                .param("limit", limit)
+                .query((rs, n) -> {
+                    ActivityKind kind = ActivityKind.valueOf(rs.getString("kind"));
+                    long id = rs.getLong("id");
+                    String state = rs.getString("state");
+                    return new ActivityItem(kind, id, rs.getObject("at", OffsetDateTime.class), uuidOrNull(rs.getString("member")),
+                            rs.getLong("amount_cents"), rs.getString("detail"), state == null ? null : RefundState.valueOf(state),
+                            kind == ActivityKind.SPEND ? shares.getOrDefault(id, Map.of()) : null);
+                })
+                .list();
+    }
+
+    /** Spends record the caller as text: a member's ID, or a support login that is not a UUID. */
+    private static UUID uuidOrNull(String value) {
+        try {
+            return value == null ? null : UUID.fromString(value);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private ReservationRow reservation(java.sql.ResultSet rs, int rowNum) throws java.sql.SQLException {

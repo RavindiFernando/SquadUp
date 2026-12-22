@@ -6,21 +6,38 @@ A shared group wallet: friends top up their share before a plan, spend from one 
 
 This is a portfolio project. Payments run through a mock gateway; no real money moves.
 
+![A squad in the SquadUp web app: the pool, each member's share and the live activity feed](docs/web-app.png)
+
 ## Status
 
 | Part | State |
 | --- | --- |
+| Web app | React app for the whole flow: sign up, create and join squads, top up through the mock checkout, split payments, close with refunds; updates live |
 | Squad service | Sign-up and sign-in (JWT), squads, invite links, join, leave, remove, close, auto-close, top-up deadline notices |
 | Wallet and ledger service | Double-entry ledger, top-ups with a per-member cap, spends, ticket reservations, refunds through the gateway |
 | Events between services | Outbox relay to Kafka, idempotent consumers, dead-letter topics |
 | Mock payment gateway | Payments and refunds with HMAC-signed webhooks |
-| Containers | One multi-stage Dockerfile for both services; the whole stack runs from Docker Compose |
+| Containers | One multi-stage Dockerfile for both services, one for the web app; the whole stack runs from Docker Compose |
 | Observability | OpenTelemetry traces that cross Kafka, business metrics, JSON logs, a Grafana dashboard |
 | Ticketing service (v2) | Not started |
+
+## Built with
+
+| Layer | |
+| --- | --- |
+| Web app | React 19, TypeScript, Vite; plain CSS with light and dark themes; served by nginx |
+| Services | Java 21, Spring Boot 4.2, Spring Security (JWT), JDBC with Flyway migrations |
+| Data and events | PostgreSQL 16 (a schema per service), Kafka with a transactional outbox |
+| Testing | JUnit 5, Testcontainers, jqwik property tests, k6 load tests |
+| Operations | Docker Compose, GitHub Actions, OpenTelemetry with Grafana, Prometheus, Tempo and Loki |
 
 ## How it fits together
 
 ```
+                      Web app :8080 (nginx)
+                 /api/auth, /api/squads │ /api/wallets, /mock-gateway
+                     ┌──────────────────┴──────────────────┐
+                     ▼                                     ▼
  Squad service :8081  ── squad.events ──────────▶  Wallet and ledger service :8082
  (users, squads,       ◀─ ledger.transactions ───   (ledger, top-ups, spends,
   membership, JWTs)                                   refunds, reservations)
@@ -29,6 +46,7 @@ This is a portfolio project. Payments run through a mock gateway; no real money 
                                                     Mock gateway (/mock-gateway)
 ```
 
+- The web app talks to both services through nginx on one origin, so the browser needs no CORS. It polls every 2 seconds, so a friend's payment, a gateway webhook or a Kafka event shows up without a refresh.
 - The two services talk only through Kafka. Every topic is keyed by squad ID, so one squad's events stay in order.
 - Each service writes its events to an `outbox` table in the same database transaction as the change. A relay publishes them, so a crash cannot leave the database and Kafka out of step.
 - Consumers record each event ID in `processed_events` in the same transaction as their change, so a redelivered event is ignored. An event that keeps failing goes to `<topic>.dlq`.
@@ -52,15 +70,16 @@ This is a portfolio project. Payments run through a mock gateway; no real money 
 
 ## Run it
 
-Everything in containers (only Docker needed). This starts PostgreSQL, Kafka, both services and Grafana, then runs the whole flow end to end:
+Everything in containers (only Docker needed). This starts PostgreSQL, Kafka, both services, the web app and Grafana:
 
 ```bash
 docker compose --profile app up -d --build
-python3 scripts/e2e_demo.py
-open http://localhost:3000
+open http://localhost:8080
 ```
 
-In Grafana, open Dashboards > SquadUp > SquadUp overview. Stop everything with `docker compose --profile app down`.
+To play a squad of friends, create an account, start a squad and copy its invite link. Open the link in a second tab and create a second account there: each tab keeps its own sign-in. Top up from both, pay from the pool, then close the plan and watch the refunds arrive.
+
+Grafana is on http://localhost:3000 (Dashboards > SquadUp > SquadUp overview). `python3 scripts/e2e_demo.py` runs the same flow through the APIs. Stop everything with `docker compose --profile app down`.
 
 Or run the services yourself, with Java 21 and Maven. Here Compose starts only PostgreSQL 16 and Kafka; run each service in its own terminal (Squad on :8081, Wallet on :8082):
 
@@ -72,6 +91,14 @@ java -jar wallet-service/target/wallet-service-0.1.0-SNAPSHOT.jar
 ```
 
 To send their telemetry to Grafana as well, start `docker compose --profile observability up -d` and add `--spring.profiles.active=otel` to each `java -jar`.
+
+Then run the web app with hot reload, on http://localhost:8080 (Node 24 or later). Vite forwards the API calls to the two services:
+
+```bash
+cd web
+npm install
+npm run dev
+```
 
 The demo:
 1. Signs up two friends, creates a squad, and has the second friend join by invite link.
@@ -129,7 +156,7 @@ mvn test
 | `SquadRulesTest` | 30 simultaneous joins never take a squad past 20; only the lead removes or closes; deadline notices go out once |
 | `SplitCalculatorPropertiesTest` | jqwik: shares always sum to the total and differ by at most one cent |
 
-GitHub Actions runs the whole suite and builds both Docker images on every push and pull request.
+GitHub Actions runs the whole suite, type-checks and builds the web app, and builds all three Docker images on every push and pull request.
 
 ### Load tests
 
@@ -152,7 +179,9 @@ All endpoints except sign-up, sign-in and gateway webhooks need `Authorization: 
 | --- | --- |
 | `POST /api/auth/signup`, `POST /api/auth/login` | Returns a JWT |
 | `POST /api/squads` | Create a squad (`TRIP`, `EVENT`, `HOUSE`, `GIFT`) with optional `topupDeadline` and `closesAt`; the lead gets an invite link |
+| `GET /api/squads` | Your squads, newest first, with your role in each |
 | `GET /api/squads/{id}` | Members, roles and who has topped up (members only) |
+| `GET /api/squads/invites/{inviteToken}` | What an invite link is for: the squad, its lead and how many have joined |
 | `POST /api/squads/join/{inviteToken}` | Join by invite link (at most 20 members) |
 | `POST /api/squads/{id}/leave` | Leave; the Wallet refunds your leftover |
 | `POST /api/squads/{id}/members/{memberId}/remove` | The lead removes a member |
@@ -165,6 +194,7 @@ All endpoints except sign-up, sign-in and gateway webhooks need `Authorization: 
 | `GET /api/wallets/{squadId}` | Pool total and each member's available and reserved balance |
 | `POST /api/wallets/{squadId}/topups` | Start a top-up; pay at the returned checkout (mock: `POST /mock-gateway/payments/{paymentId}/pay`) |
 | `POST /api/wallets/{squadId}/spends` | Pay a merchant; `Idempotency-Key` header; split `EQUAL`, `CUSTOM` or `BY_ITEM` |
+| `GET /api/wallets/{squadId}/activity` | Top-ups, spends (with each member's share) and refunds, newest first |
 | `GET /api/wallets/{squadId}/refunds` | Refunds and their state |
 | `POST /api/gateway/webhooks` | Gateway events, signed with HMAC-SHA256 in `X-Gateway-Signature` |
 | `/api/wallets/admin/...` | Open, add member, leave, close; `ADMIN` role only (normally driven by Kafka) |
@@ -178,6 +208,7 @@ All endpoints except sign-up, sign-in and gateway webhooks need `Authorization: 
 | `squadup.wallet.topup-cap-cents` | 20000000 | Rs 200,000 per member per plan |
 | `squadup.mock-gateway.enabled` | true | Turn off when pointing `squadup.gateway.base-url` at a real gateway |
 | `squadup.squad.max-members` | 20 | |
+| `squadup.squad.invite-base-url` (`SQUADUP_INVITE_BASE_URL`) | `http://localhost:8080/join/` | Invite links open the web app's join page |
 | `SPRING_PROFILES_ACTIVE` | none | `otel` exports telemetry over OTLP; `docker` switches logs to JSON. The Compose stack uses both |
 | `OTLP_ENDPOINT` | `http://localhost:4318` | Where the `otel` profile sends traces, metrics and logs |
 | `management.tracing.sampling.probability` | 1.0 | Every request traced; sample less in production |

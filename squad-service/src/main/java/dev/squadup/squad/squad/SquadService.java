@@ -18,7 +18,9 @@ import dev.squadup.squad.SquadExceptions.Conflict;
 import dev.squadup.squad.SquadExceptions.Forbidden;
 import dev.squadup.squad.SquadExceptions.NotFound;
 import dev.squadup.squad.squad.SquadModels.CreateSquad;
+import dev.squadup.squad.squad.SquadModels.InvitePreview;
 import dev.squadup.squad.squad.SquadModels.Member;
+import dev.squadup.squad.squad.SquadModels.SquadSummary;
 import dev.squadup.squad.squad.SquadModels.SquadType;
 import dev.squadup.squad.squad.SquadModels.SquadView;
 
@@ -96,6 +98,37 @@ public class SquadService {
         String invite = squad.leadId().equals(callerId) && "OPEN".equals(squad.status()) ? inviteBaseUrl + squad.inviteToken() : null;
         return new SquadView(squad.id(), squad.name(), squad.type(), squad.leadId(), squad.status(), squad.topupDeadline(),
                 squad.closesAt(), invite, members);
+    }
+
+    /** Every squad the user is in or has been in, newest first. */
+    @Transactional(readOnly = true)
+    public List<SquadSummary> mine(UUID userId) {
+        return jdbc.sql("""
+                        SELECT s.id, s.name, s.type, s.status, s.created_at, m.role, m.left_at IS NULL AS active,
+                               (SELECT count(*) FROM squad_members x WHERE x.squad_id = s.id AND x.left_at IS NULL) AS member_count
+                        FROM squad_members m JOIN squads s ON s.id = m.squad_id
+                        WHERE m.user_id = :user
+                        ORDER BY s.created_at DESC""")
+                .param("user", userId)
+                .query((rs, n) -> new SquadSummary(rs.getObject("id", UUID.class), rs.getString("name"),
+                        SquadType.valueOf(rs.getString("type")), rs.getString("status"), rs.getString("role"), rs.getBoolean("active"),
+                        rs.getInt("member_count"), rs.getObject("created_at", OffsetDateTime.class)))
+                .list();
+    }
+
+    /** Lets someone with the link see which squad they are about to join. */
+    @Transactional(readOnly = true)
+    public InvitePreview preview(String inviteToken, UUID userId) {
+        UUID squadId = jdbc.sql("SELECT id FROM squads WHERE invite_token = :token")
+                .param("token", inviteToken).query(UUID.class).optional()
+                .orElseThrow(() -> new NotFound("This invite link is not valid"));
+        SquadRow squad = find(squadId);
+        List<Member> members = members(squadId);
+        String leadName = members.stream().filter(m -> m.userId().equals(squad.leadId())).map(Member::displayName)
+                .findFirst().orElse(null);
+        boolean alreadyMember = members.stream().anyMatch(m -> m.userId().equals(userId) && m.active());
+        int active = (int) members.stream().filter(Member::active).count();
+        return new InvitePreview(squad.name(), squad.type(), leadName, squad.status(), active, maxMembers, alreadyMember);
     }
 
     /** Joins through the invite link the lead shared (for example on WhatsApp). */

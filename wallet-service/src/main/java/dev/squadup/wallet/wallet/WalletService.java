@@ -107,6 +107,13 @@ public class WalletService {
         return wallets.refunds(squadId);
     }
 
+    /** The squad's statement, newest first (the last 100 lines). */
+    @Transactional(readOnly = true)
+    public List<WalletModels.ActivityItem> activity(UUID squadId) {
+        wallets.walletStatus(squadId).orElseThrow(() -> new NotFound("No wallet for squad " + squadId));
+        return wallets.activity(squadId, 100);
+    }
+
     @Transactional(readOnly = true)
     public WalletModels.Reconciliation reconcile(UUID squadId) {
         long pool = view(squadId).poolCents();
