@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { initials } from "../format";
 
 // ------------------------------------------------------------------ dialog
 
@@ -68,21 +67,9 @@ export const useToast = () => useContext(ToastContext);
 
 // ------------------------------------------------------------------ bits
 
-const hues = [12, 38, 152, 196, 228, 262, 300, 340];
-
-export function Avatar({ name, id, size = 36 }: { name: string; id: string; size?: number }) {
-  let hash = 0;
-  for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
-  const hue = hues[Math.abs(hash) % hues.length];
-  return (
-    <span
-      className="avatar"
-      style={{ width: size, height: size, fontSize: size * 0.38, background: `oklch(0.9 0.06 ${hue})`, color: `oklch(0.38 0.1 ${hue})` }}
-      aria-hidden="true"
-    >
-      {initials(name) || "?"}
-    </span>
-  );
+/** A rubber stamp: how the passbook marks a refund, a closed plan or a paid slip. */
+export function Stamp({ children, tone = "ink" }: { children: ReactNode; tone?: "ink" | "green" | "blue" | "red" | "amber" }) {
+  return <span className={`stamp stamp-${tone}`}>{children}</span>;
 }
 
 export function Spinner({ label }: { label?: string }) {

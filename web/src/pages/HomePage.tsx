@@ -1,60 +1,50 @@
 import { useState, type FormEvent } from "react";
 import { api, ApiError, type SquadSummary, type SquadType } from "../api";
-import { date, squadTypes } from "../format";
-import { Dialog, ErrorNote, Spinner, usePoll } from "../components/ui";
-import { TypeIcon } from "../components/TypeIcon";
+import { date, passbookNo, squadTypes } from "../format";
+import { Dialog, ErrorNote, Spinner, Stamp, usePoll } from "../components/ui";
 import { linkProps, navigate } from "../router";
 
 export function HomePage() {
   const { data: squads, error } = usePoll(api.mySquads, 10_000, []);
   const [creating, setCreating] = useState(false);
 
-  const open = squads?.filter((s) => s.active && s.status !== "CLOSED") ?? [];
+  const current = squads?.filter((s) => s.active && s.status !== "CLOSED") ?? [];
   const past = squads?.filter((s) => !s.active || s.status === "CLOSED") ?? [];
 
   return (
     <main className="page">
-      <div className="page-head">
+      <header className="page-head">
         <div>
-          <h1>Your squads</h1>
-          <p className="muted">Trips, events, a shared house or a group gift: one pot each.</p>
+          <p className="kicker">Your passbooks</p>
+          <h1>Squads</h1>
         </div>
         <button className="button button-primary" onClick={() => setCreating(true)}>
-          <PlusIcon /> New squad
+          Start a squad
         </button>
-      </div>
+      </header>
 
       {error ? <ErrorNote>{error instanceof ApiError ? error.message : "Could not load your squads"}</ErrorNote> : null}
       {!squads && !error && <Spinner label="Loading your squads" />}
 
       {squads && squads.length === 0 && (
-        <section className="empty card">
+        <div className="sheet empty">
           <h2>No squads yet</h2>
           <p className="muted">
-            Start one for your next trip and share the invite link with your friends, or open an invite link someone sent you.
+            Start one for your next trip and send the invite link to your friends. If someone sent you a link, open it and
+            you'll land here with the squad.
           </p>
           <button className="button button-primary" onClick={() => setCreating(true)}>
             Start a squad
           </button>
-        </section>
-      )}
-
-      {open.length > 0 && (
-        <div className="squad-grid">
-          {open.map((squad) => (
-            <SquadCard key={squad.id} squad={squad} />
-          ))}
         </div>
       )}
 
+      {current.length > 0 && <SquadList squads={current} />}
+
       {past.length > 0 && (
         <>
-          <h2 className="section-title">Past and closed</h2>
-          <div className="squad-grid">
-            {past.map((squad) => (
-              <SquadCard key={squad.id} squad={squad} />
-            ))}
-          </div>
+          <h2 className="section-label">Closed and left</h2>
+          <SquadList squads={past} />
         </>
       )}
 
@@ -63,21 +53,34 @@ export function HomePage() {
   );
 }
 
-function SquadCard({ squad }: { squad: SquadSummary }) {
-  const status = !squad.active ? "You left" : squad.status === "OPEN" ? null : squad.status === "CLOSING" ? "Closing" : "Closed";
+function SquadList({ squads }: { squads: SquadSummary[] }) {
   return (
-    <a className={`card squad-card${status ? " squad-card-past" : ""}`} {...linkProps(`/squads/${squad.id}`)}>
-      <TypeIcon type={squad.type} />
-      <div className="squad-card-text">
-        <h3>{squad.name}</h3>
-        <p className="muted">
-          {squadTypes[squad.type]} · {squad.memberCount} {squad.memberCount === 1 ? "member" : "members"}
-          {squad.role === "LEAD" && " · You lead"}
-        </p>
-      </div>
-      {status ? <span className="chip">{status}</span> : <span className="muted small">{date(squad.createdAt)}</span>}
-    </a>
+    <ul className="squad-list">
+      {squads.map((squad) => {
+        const stamp = !squad.active ? "Left" : squad.status === "CLOSING" ? "Closing" : squad.status === "CLOSED" ? "Closed" : null;
+        return (
+          <li key={squad.id}>
+            <a className="squad-row" {...linkProps(`/squads/${squad.id}`)}>
+              <span className="squad-row-no mono">No. {passbookNo(squad.id)}</span>
+              <span className="squad-row-name">{squad.name}</span>
+              <span className="squad-row-meta">
+                {squadTypes[squad.type]} · {squad.memberCount} {squad.memberCount === 1 ? "member" : "members"}
+                {squad.role === "LEAD" ? " · you lead" : ""}
+              </span>
+              <span className="squad-row-end">
+                {stamp ? <Stamp tone={stamp === "Closing" ? "amber" : "ink"}>{stamp}</Stamp> : <span className="mono muted">{date(squad.createdAt)}</span>}
+              </span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
   );
+}
+
+/** Dates are picked as days; the plan's deadlines fall at the end of that day, local time. */
+function endOfDay(day: string): string | null {
+  return day ? new Date(`${day}T23:59:00`).toISOString() : null;
 }
 
 function CreateSquadDialog({ onClose }: { onClose: () => void }) {
@@ -87,14 +90,14 @@ function CreateSquadDialog({ onClose }: { onClose: () => void }) {
   const [closesAt, setClosesAt] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD, local
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const toIso = (value: string) => (value ? new Date(value).toISOString() : null);
-      const squad = await api.createSquad(name.trim(), type, toIso(deadline), toIso(closesAt));
+      const squad = await api.createSquad(name.trim(), type, endOfDay(deadline), endOfDay(closesAt));
       navigate(`/squads/${squad.id}`);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not create the squad");
@@ -104,37 +107,42 @@ function CreateSquadDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog title="Start a squad" onClose={onClose}>
-      <form onSubmit={submit} className="stack">
+      <form onSubmit={submit} className="form">
         <label className="field">
           <span>Name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ella trip" required autoFocus maxLength={80} />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ella, long weekend" required autoFocus maxLength={80} />
         </label>
+
         <fieldset className="field">
-          <legend>What is it for?</legend>
-          <div className="type-picker">
+          <legend>Kind</legend>
+          <div className="options" role="radiogroup">
             {(Object.keys(squadTypes) as SquadType[]).map((t) => (
-              <label key={t} className={`type-option${t === type ? " selected" : ""}`}>
+              <label key={t} className={t === type ? "option selected" : "option"}>
                 <input type="radio" name="type" value={t} checked={t === type} onChange={() => setType(t)} />
-                <TypeIcon type={t} />
-                <span>{squadTypes[t]}</span>
+                {squadTypes[t]}
               </label>
             ))}
           </div>
         </fieldset>
-        <div className="field-row">
-          <label className="field">
-            <span>Top up by (optional)</span>
-            <input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
-            <small>Friends get a reminder the day before</small>
-          </label>
-          <label className="field">
-            <span>Plan ends (optional)</span>
-            <input type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />
-            <small>Leftovers are refunded then</small>
-          </label>
-        </div>
+
+        <label className="field">
+          <span>
+            Top up by <em className="optional">optional</em>
+          </span>
+          <input type="date" value={deadline} min={today} max={closesAt || undefined} onChange={(e) => setDeadline(e.target.value)} />
+          <small>Members who haven't paid in get a reminder the day before.</small>
+        </label>
+
+        <label className="field">
+          <span>
+            Plan ends <em className="optional">optional</em>
+          </span>
+          <input type="date" value={closesAt} min={deadline || today} onChange={(e) => setClosesAt(e.target.value)} />
+          <small>The squad closes that night and everyone's leftover is refunded.</small>
+        </label>
+
         <ErrorNote>{error}</ErrorNote>
-        <div className="dialog-actions">
+        <div className="form-actions">
           <button type="button" className="button" onClick={onClose}>
             Cancel
           </button>
@@ -144,13 +152,5 @@ function CreateSquadDialog({ onClose }: { onClose: () => void }) {
         </div>
       </form>
     </Dialog>
-  );
-}
-
-export function PlusIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-      <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-    </svg>
   );
 }

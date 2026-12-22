@@ -37,11 +37,16 @@ export function ago(iso: string): string {
 }
 
 export function date(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-LK", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** "25 Dec": plan deadlines are days (they fall at the end of the day). */
+export function day(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
 export function dateTime(iso: string): string {
-  return new Date(iso).toLocaleString("en-LK", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 export const squadTypes: Record<SquadType, string> = {
@@ -64,11 +69,22 @@ export const refundStates: Record<RefundState, string> = {
   FAILED: "Failed",
 };
 
-export function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]!.toUpperCase())
-    .join("");
+/** A squad's passbook number, from its ID: "64AD 7888". */
+export function passbookNo(id: string): string {
+  const hex = id.replace(/-/g, "").toUpperCase();
+  return `${hex.slice(0, 4)} ${hex.slice(4, 8)}`;
+}
+
+/** Statement dates: "22 Dec" and "10:41". */
+export function statementDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+}
+
+export function statementTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+/** Money for statement columns: no "Rs", always two decimals, like a passbook. */
+export function figures(cents: number): string {
+  return (cents / 100).toLocaleString("en-LK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }

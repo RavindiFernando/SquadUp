@@ -1,10 +1,9 @@
 import { useEffect } from "react";
-import { Avatar } from "./components/ui";
-import { AuthPage, Logo } from "./pages/AuthPage";
+import { AuthPage } from "./pages/AuthPage";
 import { HomePage } from "./pages/HomePage";
 import { JoinPage } from "./pages/JoinPage";
 import { SquadPage } from "./pages/SquadPage";
-import { match, navigate, usePath } from "./router";
+import { linkProps, match, navigate, usePath } from "./router";
 import { signOut, useSession } from "./session";
 
 export function App() {
@@ -20,8 +19,11 @@ export function App() {
   }, [me, publicPage, path]);
 
   useEffect(() => {
-    const squad = match("/squads/:id", pathname);
-    document.title = squad ? "Squad · SquadUp" : pathname.startsWith("/join") ? "Join a squad · SquadUp" : "SquadUp";
+    document.title = match("/squads/:id", pathname)
+      ? "Squad · SquadUp"
+      : pathname.startsWith("/join")
+        ? "Join a squad · SquadUp"
+        : "SquadUp";
   }, [pathname]);
 
   if (!me) {
@@ -38,16 +40,15 @@ export function App() {
 
   return (
     <>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <Logo />
-          <div className="topbar-user">
-            <Avatar name={me.displayName} id={me.userId} size={30} />
-            <span className="topbar-name">{me.displayName}</span>
-            <button className="button button-quiet button-small" onClick={signOut}>
+      <header className="masthead">
+        <div className="masthead-inner">
+          <Wordmark />
+          <nav className="masthead-user">
+            <span>{me.displayName}</span>
+            <button className="link-button" onClick={signOut}>
               Sign out
             </button>
-          </div>
+          </nav>
         </div>
       </header>
       {page}
@@ -55,16 +56,24 @@ export function App() {
   );
 }
 
+export function Wordmark() {
+  return (
+    <a className="wordmark" {...linkProps("/")}>
+      Squad<em>Up</em>
+    </a>
+  );
+}
+
 function NotFound() {
   return (
-    <main className="page narrow">
-      <section className="card empty">
+    <main className="page page-narrow">
+      <div className="sheet empty">
         <h1>Nothing here</h1>
         <p className="muted">That page doesn't exist.</p>
         <button className="button" onClick={() => navigate("/")}>
-          Go to your squads
+          Back to your squads
         </button>
-      </section>
+      </div>
     </main>
   );
 }

@@ -6,7 +6,7 @@ A shared group wallet: friends top up their share before a plan, spend from one 
 
 This is a portfolio project. Payments run through a mock gateway; no real money moves.
 
-![A squad in the SquadUp web app: the pool, each member's share and the live activity feed](docs/web-app.png)
+![A squad in the SquadUp web app, styled as a passbook: the pool, each member's account and the statement with a running balance](docs/web-app.png)
 
 ## Status
 
@@ -25,7 +25,7 @@ This is a portfolio project. Payments run through a mock gateway; no real money 
 
 | Layer | |
 | --- | --- |
-| Web app | React 19, TypeScript, Vite; plain CSS with light and dark themes; served by nginx |
+| Web app | React 19, TypeScript, Vite; hand-written CSS styled as a group passbook (Fraunces and IBM Plex, bundled), light and dark; served by nginx |
 | Services | Java 21, Spring Boot 4.2, Spring Security (JWT), JDBC with Flyway migrations |
 | Data and events | PostgreSQL 16 (a schema per service), Kafka with a transactional outbox |
 | Testing | JUnit 5, Testcontainers, jqwik property tests, k6 load tests |
