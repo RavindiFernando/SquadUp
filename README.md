@@ -1,5 +1,7 @@
 # SquadUp
 
+[![CI](https://github.com/RavindiFernando/SquadUp/actions/workflows/ci.yml/badge.svg)](https://github.com/RavindiFernando/SquadUp/actions/workflows/ci.yml)
+
 A shared group wallet: friends top up their share before a plan, spend from one pool, and get any leftover back fairly. Each payment is charged only to the people it was for, so nobody fronts money and nobody settles up afterwards.
 
 This is a portfolio project. Payments run through a mock gateway; no real money moves.
@@ -84,6 +86,19 @@ mvn test    # needs Docker running: tests use Testcontainers PostgreSQL and Kafk
 | `KafkaFlowTest`, `SquadKafkaFlowTest` | Outbox events reach Kafka keyed by squad; redeliveries are ignored; failing events land on the dead-letter topic |
 | `SquadRulesTest` | 30 simultaneous joins never take a squad past 20; only the lead removes or closes; deadline notices go out once |
 | `SplitCalculatorPropertiesTest` | jqwik: shares always sum to the total and differ by at most one cent |
+
+GitHub Actions runs the whole suite on every push and pull request.
+
+### Load tests
+
+k6 scripts in [`load-tests/`](load-tests/) check the design doc's two load targets against a running Wallet service. Measured on one Apple M5 laptop running everything locally:
+
+| Scenario | Result |
+| --- | --- |
+| 1,000 simultaneous spends on one squad's pool (200 clients) | 0 negative balances, ledger sums to zero, every retry replayed rather than charged twice; p95 536 ms under worst-case contention on one pool |
+| 10,200 signed top-up webhooks in one minute, 10% delivered twice | every payment credited exactly once, 0 dropped, 0 errors; p95 5.4 ms, p99 16 ms |
+
+Details and how to run them: [`load-tests/README.md`](load-tests/README.md).
 
 ## API
 

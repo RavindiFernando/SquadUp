@@ -1,0 +1,49 @@
+time="2026-12-22T19:41:36+05:30" level=info msg="reconciliation: {\"negativeBalances\":0,\"squadId\":\"84cecc94-d182-4c6b-a021-8efa143fd139\",\"topupCount\":20,\"spentCents\":105562100,\"capturedCents\":0,\"refundedCents\":0,\"poolCents\":294437900,\"toppedUpCents\":400000000,\"spendCount\":213}" source=console
+time="2026-12-22T19:41:36+05:30" level=info msg="ledger check:   {\"unbalancedTransactions\":0,\"ledgerSumCents\":0,\"negativeBalances\":0,\"mismatchedBalances\":0}" source=console
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate==1' rate=100.00%
+
+    http_req_failed
+    ✓ 'rate==0' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1030    679.956404/s
+    checks_succeeded...: 100.00% 1030 out of 1030
+    checks_failed......: 0.00%   0 out of 1030
+
+    ✓ spend is accepted (200) or refused for funds (422)
+    ✓ a retry with the same key returns the first result
+    ✓ no member balance below zero
+    ✓ pool + spent + refunded = topped up
+    ✓ exactly Rs 4,000,000 topped up
+    ✓ ledger invariants hold (sum zero, no negative or drifted balance)
+
+    CUSTOM
+    spends_accepted.....................: 213       140.612344/s
+    spends_refused_insufficient_funds...: 787       519.539504/s
+    spent_cents.........................: 105562100 69687015.407284/s
+
+    HTTP
+    http_req_duration...................: avg=234.4ms  min=3.92ms med=183.32ms p(90)=481.73ms p(95)=535.78ms p(99)=654.26ms max=807.08ms
+      { expected_response:true }........: avg=234.4ms  min=3.92ms med=183.32ms p(90)=481.73ms p(95)=535.78ms p(99)=654.26ms max=807.08ms
+    http_req_failed.....................: 0.00%     0 out of 1049
+    http_reqs...........................: 1049      692.499289/s
+
+    EXECUTION
+    iteration_duration..................: avg=247.36ms min=5.29ms med=183.96ms p(90)=505.5ms  p(95)=555.24ms p(99)=689.05ms max=807.23ms
+    iterations..........................: 1000      660.151848/s
+    vus.................................: 200       min=200           max=200
+    vus_max.............................: 200       min=200           max=200
+
+    NETWORK
+    data_received.......................: 751 kB    496 kB/s
+    data_sent...........................: 751 kB    496 kB/s
+
+
+

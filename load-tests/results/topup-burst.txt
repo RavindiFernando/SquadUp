@@ -1,0 +1,33 @@
+time="2026-12-22T19:42:40+05:30" level=info msg="top-ups credited: 10200, total Rs 10200000" source=console
+time="2026-12-22T19:42:40+05:30" level=info msg="ledger check: {\"ledgerSumCents\":0,\"negativeBalances\":0,\"mismatchedBalances\":0,\"unbalancedTransactions\":0}" source=console
+     ✓ webhook accepted (204)
+     ✓ redelivered webhook accepted (204)
+
+     █ teardown
+
+       ✓ every squad reconciles
+       ✓ ledger invariants hold
+
+   ✓ checks.........................: 100.00%    ✓ 11222           ✗ 0    
+     data_received..................: 2.7 MB     42 kB/s
+     data_sent......................: 4.9 MB     77 kB/s
+   ✓ dropped_iterations.............: 0          0/s
+     http_req_blocked...............: avg=4.21µs min=0s     med=2µs    p(90)=3µs    p(95)=4µs    p(99)=98µs    max=509µs  
+     http_req_connecting............: avg=1.48µs min=0s     med=0s     p(90)=0s     p(95)=0s     p(99)=72µs    max=475µs  
+     http_req_duration..............: avg=4.37ms min=1.65ms med=4.09ms p(90)=4.82ms p(95)=5.4ms  p(99)=16.17ms max=58.13ms
+       { expected_response:true }...: avg=4.37ms min=1.65ms med=4.09ms p(90)=4.82ms p(95)=5.4ms  p(99)=16.17ms max=58.13ms
+   ✓ http_req_failed................: 0.00%      ✓ 0               ✗ 11321
+     http_req_receiving.............: avg=17.1µs min=6µs    med=15µs   p(90)=24µs   p(95)=29µs   p(99)=42µs    max=381µs  
+     http_req_sending...............: avg=9.73µs min=4µs    med=9µs    p(90)=12µs   p(95)=14µs   p(99)=23µs    max=1.05ms 
+     http_req_tls_handshaking.......: avg=0s     min=0s     med=0s     p(90)=0s     p(95)=0s     p(99)=0s      max=0s     
+     http_req_waiting...............: avg=4.35ms min=1.55ms med=4.06ms p(90)=4.79ms p(95)=5.36ms p(99)=16.13ms max=58.06ms
+     http_reqs......................: 11321      179.000807/s
+     iteration_duration.............: avg=4.65ms min=3.5ms  med=4.25ms p(90)=5.98ms p(95)=6.57ms p(99)=9.47ms  max=25.65ms
+     iterations.....................: 10200      161.276233/s
+     payments_sent..................: 10200      161.276233/s
+     topup_cents_credited...........: 1020000000 16127623.258721/s
+     topups_credited................: 10200      161.276233/s
+     vus............................: 0          min=0             max=3  
+     vus_max........................: 100        min=100           max=100
+     webhook_redeliveries...........: 1020       16.127623/s
+EXACTLY-ONCE PASS: 10200 distinct payments sent (+1020 redelivered), 10200 top-ups credited, Rs 10200000 credited

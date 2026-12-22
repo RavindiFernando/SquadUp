@@ -87,6 +87,7 @@ class RandomLedgerSequenceTest extends IntegrationTest {
         long pool = wallet.view(squad).poolCents();
         long refunded = wallet.refunds(squad).stream().mapToLong(RefundView::amountCents).sum();
         assertThat(pool + paidOut + refunded).as("step %d: money conservation", step).isEqualTo(toppedUp);
+        assertThat(wallet.reconcile(squad).balanced()).as("step %d: %s", step, wallet.reconcile(squad)).isTrue();
     }
 
     private static UUID pick(List<UUID> members, Random random) {

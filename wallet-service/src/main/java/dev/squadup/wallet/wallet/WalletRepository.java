@@ -191,6 +191,23 @@ public class WalletRepository {
                 .param("status", status).param("ids", ids).update();
     }
 
+    public WalletModels.Reconciliation reconcile(UUID squadId, long poolCents) {
+        return jdbc.sql("""
+                        SELECT (SELECT count(*) FROM topups WHERE squad_id = :id) AS topup_count,
+                               (SELECT coalesce(sum(amount_cents), 0) FROM topups WHERE squad_id = :id) AS topped_up,
+                               (SELECT count(*) FROM spends WHERE squad_id = :id) AS spend_count,
+                               (SELECT coalesce(sum(total_cents), 0) FROM spends WHERE squad_id = :id) AS spent,
+                               (SELECT coalesce(sum(amount_cents), 0) FROM reservations WHERE squad_id = :id AND status = 'CAPTURED') AS captured,
+                               (SELECT coalesce(sum(amount_cents), 0) FROM refunds WHERE squad_id = :id AND state <> 'FAILED') AS refunded,
+                               (SELECT count(*) FROM account_balances b JOIN ledger_accounts a ON a.id = b.account_id
+                                WHERE a.squad_id = :id AND b.balance_cents < 0) AS negative""")
+                .param("id", squadId)
+                .query((rs, n) -> new WalletModels.Reconciliation(squadId, rs.getLong("topup_count"), rs.getLong("topped_up"),
+                        rs.getLong("spend_count"), rs.getLong("spent"), rs.getLong("captured"), rs.getLong("refunded"), poolCents,
+                        rs.getLong("negative")))
+                .single();
+    }
+
     public void insertSpend(UUID squadId, UUID merchantId, long totalCents, String splitMethod, String taggedMembersJson,
                             String description, long transactionId) {
         jdbc.sql("""

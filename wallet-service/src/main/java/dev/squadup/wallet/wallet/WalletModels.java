@@ -39,4 +39,16 @@ public final class WalletModels {
 
     public record RefundView(long id, long topupId, UUID memberId, long amountCents, RefundState state) {
     }
+
+    /**
+     * One squad's money, counted from the business tables and checked against the ledger balances:
+     * everything topped up is either still in the pool, paid to merchants, or refunded (or on its way).
+     */
+    public record Reconciliation(UUID squadId, long topupCount, long toppedUpCents, long spendCount, long spentCents,
+                                 long capturedCents, long refundedCents, long poolCents, long negativeBalances) {
+
+        public boolean balanced() {
+            return negativeBalances == 0 && toppedUpCents == poolCents + spentCents + capturedCents + refundedCents;
+        }
+    }
 }

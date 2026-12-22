@@ -100,6 +100,12 @@ public class WalletService {
         return wallets.refunds(squadId);
     }
 
+    @Transactional(readOnly = true)
+    public WalletModels.Reconciliation reconcile(UUID squadId) {
+        long pool = view(squadId).poolCents();
+        return wallets.reconcile(squadId, pool);
+    }
+
     /** Whether the user has (or had) an account in the squad: members who left can still see their statement. */
     @Transactional(readOnly = true)
     public boolean isMember(UUID squadId, UUID userId) {

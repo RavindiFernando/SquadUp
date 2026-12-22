@@ -15,7 +15,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import dev.squadup.wallet.ledger.LedgerInvariantChecker;
 import dev.squadup.wallet.wallet.TopupService;
+import dev.squadup.wallet.wallet.WalletModels;
 import dev.squadup.wallet.wallet.TopupService.TopupIntent;
 import dev.squadup.wallet.wallet.WalletExceptions.Forbidden;
 import dev.squadup.wallet.wallet.WalletModels.RefundView;
@@ -46,10 +48,12 @@ public class WalletController {
 
     private final WalletService wallet;
     private final TopupService topups;
+    private final LedgerInvariantChecker invariants;
 
-    public WalletController(WalletService wallet, TopupService topups) {
+    public WalletController(WalletService wallet, TopupService topups, LedgerInvariantChecker invariants) {
         this.wallet = wallet;
         this.topups = topups;
+        this.invariants = invariants;
     }
 
     @GetMapping("/{squadId}")
@@ -108,6 +112,20 @@ public class WalletController {
         requireAdmin(caller);
         wallet.close(squadId);
         return wallet.view(squadId);
+    }
+
+    /** One squad's money, reconciled from the business tables against the ledger (used by the load tests). */
+    @GetMapping("/admin/{squadId}/reconciliation")
+    public WalletModels.Reconciliation reconcile(@PathVariable UUID squadId, @AuthenticationPrincipal Jwt caller) {
+        requireAdmin(caller);
+        return wallet.reconcile(squadId);
+    }
+
+    /** The ledger rules across the whole Wallet schema: what the nightly check runs. */
+    @GetMapping("/admin/ledger-check")
+    public LedgerInvariantChecker.Report ledgerCheck(@AuthenticationPrincipal Jwt caller) {
+        requireAdmin(caller);
+        return invariants.check();
     }
 
     private void requireMemberOrAdmin(UUID squadId, Jwt caller) {
