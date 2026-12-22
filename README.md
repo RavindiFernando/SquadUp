@@ -52,21 +52,23 @@ This is a portfolio project. Payments run through a mock gateway; no real money 
 
 ## Run it
 
-Everything in containers (only Docker needed):
+Everything in containers (only Docker needed). This starts PostgreSQL, Kafka, both services and Grafana, then runs the whole flow end to end:
 
 ```bash
-docker compose --profile app up -d --build   # PostgreSQL, Kafka, both services and Grafana
-python3 scripts/e2e_demo.py                  # the whole flow, end to end
-open http://localhost:3000                   # Grafana: Dashboards > SquadUp > SquadUp overview
+docker compose --profile app up -d --build
+python3 scripts/e2e_demo.py
+open http://localhost:3000
 ```
 
-Or run the services yourself, with Java 21 and Maven:
+In Grafana, open Dashboards > SquadUp > SquadUp overview. Stop everything with `docker compose --profile app down`.
+
+Or run the services yourself, with Java 21 and Maven. Here Compose starts only PostgreSQL 16 and Kafka; run each service in its own terminal (Squad on :8081, Wallet on :8082):
 
 ```bash
-docker compose up -d                                   # PostgreSQL 16 and Kafka only
+docker compose up -d
 mvn -q install -DskipTests
-java -jar squad-service/target/squad-service-0.1.0-SNAPSHOT.jar     # :8081
-java -jar wallet-service/target/wallet-service-0.1.0-SNAPSHOT.jar   # :8082
+java -jar squad-service/target/squad-service-0.1.0-SNAPSHOT.jar
+java -jar wallet-service/target/wallet-service-0.1.0-SNAPSHOT.jar
 ```
 
 To send their telemetry to Grafana as well, start `docker compose --profile observability up -d` and add `--spring.profiles.active=otel` to each `java -jar`.
@@ -109,8 +111,10 @@ The dashboard showed something worth knowing during the spend rush: with 200 cli
 
 ## Test it
 
+Docker must be running: the tests start PostgreSQL and Kafka with Testcontainers.
+
 ```bash
-mvn test    # needs Docker running: tests use Testcontainers PostgreSQL and Kafka
+mvn test
 ```
 
 | Test | Proves |

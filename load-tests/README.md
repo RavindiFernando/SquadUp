@@ -14,10 +14,10 @@ Two [k6](https://k6.io) scripts that check the design doc's load targets against
 ```bash
 docker compose up -d
 java -jar wallet-service/target/wallet-service-0.1.0-SNAPSHOT.jar
-load-tests/run.sh            # writes the k6 summaries to load-tests/results/
+load-tests/run.sh
 ```
 
-`run.sh` exits non-zero if any check or threshold fails.
+`run.sh` writes the k6 summaries to `load-tests/results/` and exits non-zero if any check or threshold fails.
 
 ## Results
 
